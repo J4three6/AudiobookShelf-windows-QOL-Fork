@@ -1,46 +1,46 @@
-# Changelog
+# Registro de cambios
 
-## AudiobookShelf-windows-QOL-Fork · 2026-12-05
+## AudiobookShelf-windows-QOL-Fork · 5 de diciembre de 2026
 
-Changes in Read & Listen (Libros) relative to [Audiobookshelf v2.38.0](https://github.com/advplyr/audiobookshelf/releases/tag/v2.38.0). The Windows packaging reference is [audiobookshelf-windows v2.38.0](https://github.com/mikiher/audiobookshelf-windows/releases/tag/v2.38.0).
+Cambios de Read & Listen (Libros) respecto a [Audiobookshelf v2.38.0](https://github.com/advplyr/audiobookshelf/releases/tag/v2.38.0). La referencia del instalador de Windows es [audiobookshelf-windows v2.38.0](https://github.com/mikiher/audiobookshelf-windows/releases/tag/v2.38.0).
 
-### Audiobook player and Read & Listen
+### Reproductor y lectura sincronizada
 
-- Pair EPUBs with narrated audiobooks and follow playback with synchronized sentence and word highlights.
-- Choose among available narrations. Start listening from the current page or a synchronized search result, and follow the narration across pages.
-- Customize word and sentence colors or derive highlight and player colors from the cover.
-- Transfer playback between connected web players on the same account, with acceptance on the destination device.
-- Collapse the audiobook player from the arrow beside Close. The compact strip keeps the progress track, previous and next chapter, skip back and forward, and play/pause.
-- Keep transport buttons centered independently of the overlaid arrow and Close controls. Add 9 px of separation below the progress track.
-- Respect the chapter/full-book track preference in either player mode. Size the web content, navigation rail, and EPUB reader using the player's measured height.
-- Enable chapter track and automatic colors by default. Continue honoring saved browser preferences.
+- Vincula archivos EPUB con sus audiolibros y sigue la narración con resaltado de oraciones y palabras.
+- Elige entre las narraciones disponibles. Inicia la reproducción desde la página actual o desde un resultado de búsqueda sincronizado y sigue la narración al pasar de página.
+- Personaliza los colores del resaltado o toma los colores del resaltado y del reproductor de la portada.
+- Transfiere la reproducción entre reproductores web conectados a la misma cuenta. El dispositivo de destino confirma la transferencia.
+- Colapsa el reproductor con la flecha junto a la X. La franja compacta conserva el avance y los controles de capítulo anterior, retroceder, reproducir o pausar, avanzar y capítulo siguiente.
+- Centra los controles de reproducción aunque la flecha y la X estén superpuestas a la derecha. Añade 9 px de separación debajo de la barra de avance.
+- Respeta la preferencia de avance por capítulo o por libro completo en ambos modos. La interfaz web, la navegación y el lector EPUB reservan la altura que ocupa el reproductor.
+- Activa por defecto la pista por capítulo y los colores automáticos, respetando las preferencias guardadas.
 
-### EPUB reader
+### Lector EPUB
 
-- Add a toggleable, 3 px chapter progress bar at the bottom of the reader, above the player when present. It follows Light, Dark, and Sepia themes and is enabled by default.
-- Default to 150% font scale and 150% line spacing. Preserve saved typography settings.
-- Add monochrome SVG inversion, text-stroke and typography controls, responsive page navigation, and narration selection.
-- Detect EPUB file updates during scans so changed books can be reprocessed.
+- Añade una barra de progreso del capítulo de 3 px en el borde inferior del lector, justo encima del reproductor si está abierto. Se adapta a los temas claro, oscuro y sepia. Está activada por defecto y se puede apagar desde las opciones del lector.
+- Establece la escala de letra y el interlineado en 150 % por defecto y respeta los ajustes ya guardados.
+- Añade inversión de SVG monocromáticos, controles de tipografía y grosor de letra, navegación de página adaptable y selección de narración.
+- Detecta cambios en archivos EPUB durante el escaneo para volver a procesarlos.
 
-### Search and answers
+### Búsqueda y preguntas
 
-- Search across accessible libraries. Find EPUB text literally or by meaning, including matches from book metadata and passages, and open results at the relevant location.
-- Ask questions about an EPUB through local Ollama. Stream answers with clickable citations that open the cited passage.
-- Expand answer context around each cited passage, merge overlapping windows, preserve narrative order, and apply context limits.
-- Support passage-vector search and Standard/Fast GraphRAG pipelines, with graph evidence linked back to source passages.
-- Select separate local models for embeddings, graph indexing, and answers. Show installed models, the selected method, indexing stages, and queue progress and estimates.
-- Offer optional parallel indexing with two NVIDIA GPUs. Keep per-worker status, handle cancellation, retain the queue, and give interactive answers priority for GPU memory.
-- Add a CPU-only EPUB inventory tool for word and character counts, with text, CSV, and JSON summaries.
+- Busca en las bibliotecas accesibles. Encuentra texto literal o pasajes por significado en los EPUB, así como coincidencias en los metadatos, y abre los resultados en su ubicación.
+- Haz preguntas sobre un EPUB con Ollama local. Las respuestas aparecen conforme se generan e incluyen citas que abren el pasaje correspondiente.
+- Amplía el contexto alrededor de cada pasaje citado, combina fragmentos superpuestos, respeta el orden narrativo y aplica límites de contexto.
+- Admite búsqueda vectorial por pasajes y los métodos Standard y Fast de GraphRAG. Sus resultados conservan la referencia al texto original.
+- Permite elegir modelos locales independientes para embeddings, indexación de grafos y respuestas. Muestra los modelos instalados, el método activo, las etapas de indexación y el avance estimado de la cola.
+- Ofrece indexación paralela opcional con dos GPU NVIDIA. Muestra el estado por proceso, permite cancelar, conserva la cola y da prioridad a las respuestas interactivas en el uso de la memoria de GPU.
+- Incluye una utilidad que cuenta palabras y caracteres del catálogo EPUB usando la CPU y exporta informes de texto, CSV y JSON.
 
-### Libraries and integrations
+### Bibliotecas e integraciones
 
-- Add the read-only virtual **Todo** library, aggregating accessible books across libraries and available as the default landing view.
-- Respect library and tag permissions in the aggregate. Keep collections and playlists attached to the real source library.
-- Add an Alexa integration with account linking, catalog access, and chapter support, plus status and pairing in the Windows tray.
+- Añade la biblioteca virtual **Todo**, de solo lectura, que reúne los libros a los que tiene acceso el usuario. Puede abrirse por defecto.
+- Respeta los permisos de bibliotecas y etiquetas. Las colecciones y listas de reproducción conservan su biblioteca de origen.
+- Añade vinculación de cuenta, acceso al catálogo y soporte de capítulos para Alexa, con estado y vinculación en la bandeja de Windows. La actualización pública para la instalación original excluye Alexa.
 
-### Windows, branding, and maintenance
+### Windows, identidad y mantenimiento
 
-- Add the **Libros** tray launcher and source scripts for background startup, graceful shutdown, and restarting the server from one menu entry.
-- Support a configurable port and staged web builds, keeping a backup of the previous web build when switching.
-- Add configurable server branding, including display name and app icon, plus PWA icon and caching updates.
-- Document the GitHub update and rollback workflow, add the internal one-click change synchronization tooling, and add regression coverage for search, indexing, GPU scheduling, aggregate library access, and release tooling.
+- Añade el lanzador **Libros** y los scripts para iniciar el servidor en segundo plano, detenerlo de forma ordenada y reiniciarlo con una sola opción en la bandeja.
+- Permite cambiar el puerto y preparar una compilación web para el siguiente arranque. Conserva una copia de la interfaz anterior al actualizar.
+- Permite personalizar el nombre y el icono del servidor. Actualiza los iconos y la caché de la aplicación web progresiva.
+- Documenta el flujo de actualización y reversión por GitHub. Añade una herramienta interna para sincronizar cambios y pruebas de regresión para búsqueda, indexación, uso de GPU, permisos de biblioteca y publicación.

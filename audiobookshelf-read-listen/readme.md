@@ -1,125 +1,125 @@
 <br />
 <div align="center">
-   <img alt="Audiobookshelf Banner" src="https://github.com/advplyr/audiobookshelf/raw/master/images/banner.svg" width="600">
+   <img alt="Banner de Audiobookshelf" src="https://github.com/advplyr/audiobookshelf/raw/master/images/banner.svg" width="600">
 
   <p align="center">
     <br />
-    <a href="https://audiobookshelf.org/docs">Documentation</a>
+    <a href="https://audiobookshelf.org/docs">Documentación</a>
     ·
-    <a href="https://audiobookshelf.org/support">Support</a>
+    <a href="https://audiobookshelf.org/support">Soporte</a>
     ·
     <a href="https://audiobooks.dev/">Demo</a>
   </p>
 </div>
 
-## ⚠️ Frontend pull requests are not being reviewed or merged for the existing Vue frontend. The frontend is currently being rewritten and migrated to React and should be available soon.
+## ⚠️ Nota del proyecto original sobre v2.38.0. El equipo estaba migrando la interfaz de Vue a React y había pausado la revisión de contribuciones a la interfaz de Vue.
 
-# About
+# Acerca de Audiobookshelf
 
-Audiobookshelf is a self-hosted audiobook and podcast server.
+Audiobookshelf es un servidor de audiolibros y pódcasts que puedes alojar por tu cuenta.
 
-### Features
+### Funciones
 
-- Fully **open-source**, including the [android & iOS app](https://github.com/advplyr/audiobookshelf-app) _(in beta)_
-- Stream all audio formats on the fly
-- Search and add podcasts to download episodes w/ auto-download
-- Multi-user support w/ custom permissions
-- Keeps progress per user and syncs across devices
-- Auto-detects library updates, no need to re-scan
-- Upload books and podcasts w/ bulk upload drag and drop folders
-- Backup your metadata + automated daily backups
-- Progressive Web App (PWA)
-- Chromecast support on the web app and android app
-- Fetch metadata and cover art from several sources
-- Chapter editor and chapter lookup (using [Audnexus API](https://audnex.us/))
-- Merge your audio files into a single m4b
-- Embed metadata and cover image into your audio files
-- Basic ebook support and ereader
+- Software **de código abierto**, incluida la [aplicación para Android e iOS](https://github.com/advplyr/audiobookshelf-app) _(en beta)_
+- Reproduce en streaming todos los formatos de audio compatibles
+- Busca y añade pódcasts con descarga automática de episodios
+- Admite varios usuarios con permisos personalizados
+- Guarda el avance de cada usuario y lo sincroniza entre dispositivos
+- Detecta cambios en la biblioteca de forma automática
+- Carga libros y pódcasts en lote arrastrando carpetas
+- Respalda los metadatos y permite copias automáticas diarias
+- Aplicación web progresiva (PWA)
+- Admite Chromecast en la aplicación web y en Android
+- Obtiene metadatos y portadas de varias fuentes
+- Editor y búsqueda de capítulos mediante [la API de Audnexus](https://audnex.us/)
+- Une varios archivos de audio en un solo M4B
+- Incorpora metadatos y portadas en los archivos de audio
+- Lector de libros electrónicos y compatibilidad básica
   - Epub, pdf, cbr, cbz
-  - Send ebook to device (i.e. Kindle)
-- Open RSS feeds for podcasts and audiobooks
+  - Envía libros electrónicos a un dispositivo como Kindle
+- Ofrece canales RSS para pódcasts y audiolibros
 
-Is there a feature you are looking for? [Suggest it](https://github.com/advplyr/audiobookshelf/issues/new/choose)
+¿Buscas una función? [Sugiérela](https://github.com/advplyr/audiobookshelf/issues/new/choose)
 
-Join us on [Discord](https://discord.gg/HQgCbd6E75)
+Únete a [Discord](https://discord.gg/HQgCbd6E75)
 
 ### Demo
 
-Check out the web client demo: https://audiobooks.dev/ (thanks for hosting [@Vito0912](https://github.com/Vito0912)!)
+Prueba la [demostración del cliente web](https://audiobooks.dev/). Gracias por alojarla, [@Vito0912](https://github.com/Vito0912).
 
-Username/password: `demo`/`demo` (user account)
+Usuario y contraseña `demo`/`demo` (cuenta de usuario)
 
-### Android App (beta)
+### Aplicación para Android (beta)
 
-Try it out on the [Google Play Store](https://play.google.com/store/apps/details?id=com.audiobookshelf.app)
+Pruébala en [Google Play](https://play.google.com/store/apps/details?id=com.audiobookshelf.app)
 
-### iOS App (beta)
+### Aplicación para iOS (beta)
 
-**Beta is currently full. Apple has a hard limit of 10k beta testers. Updates will be posted in Discord.**
+En la documentación de v2.38.0, el equipo original indicaba que la beta había alcanzado el límite de 10 000 participantes. Las novedades se publican en Discord.
 
-Using Test Flight: https://testflight.apple.com/join/wiic7QIW **_(beta is full)_**
-
-<br />
-
-<img alt="Library Screenshot" src="https://github.com/advplyr/audiobookshelf/raw/master/images/DemoLibrary.png" />
+[Enlace a TestFlight](https://testflight.apple.com/join/wiic7QIW)
 
 <br />
 
-# Organizing your media
-
-#### Directory structure and folder names are important to Audiobookshelf!
-
-See [library docs](https://audiobookshelf.org/docs/category/libraries) for supported directory structures, folder naming conventions, and audio file metadata usage.
+<img alt="Captura de la biblioteca" src="https://github.com/advplyr/audiobookshelf/raw/master/images/DemoLibrary.png" />
 
 <br />
 
-# Installation
+# Organizar tu contenido
 
-See [install docs](https://audiobookshelf.org/docs/category/installation)
+#### Audiobookshelf utiliza la estructura y los nombres de tus carpetas.
 
-<br />
-
-# Reverse Proxy Set Up
-
-#### Important! Audiobookshelf requires a websocket connection.
-
-#### Note: Using a subfolder is supported with no additional changes but the path must be `/audiobookshelf` (this is not changeable). See [discussion](https://github.com/advplyr/audiobookshelf/discussions/3535)
-
-See [reverse proxy docs](https://audiobookshelf.org/docs/category/reverse-proxy)
+La [documentación de bibliotecas](https://audiobookshelf.org/docs/category/libraries) explica qué estructuras se admiten, cómo nombrar las carpetas y cómo se usan los metadatos de audio.
 
 <br />
 
-# Contributing
+# Instalación
 
-See [contributing docs](https://audiobookshelf.org/docs/contributing/general/)
-
-### Localization
-
-Thank you to [Weblate](https://hosted.weblate.org/engage/audiobookshelf/) for hosting our localization infrastructure pro-bono. If you want to see Audiobookshelf in your language, please help us localize. Additional information on helping with the translations [here](https://www.audiobookshelf.org/faq#how-do-i-help-with-translations). <a href="https://hosted.weblate.org/engage/audiobookshelf/"> <img src="https://hosted.weblate.org/widget/audiobookshelf/abs-web-client/multi-auto.svg" alt="Translation status" /> </a>
+Consulta la [documentación de instalación](https://audiobookshelf.org/docs/category/installation)
 
 <br />
 
-# Run from source
+# Configurar un proxy inverso
 
-This application is built using [NodeJs](https://nodejs.org/).
+#### Audiobookshelf requiere una conexión WebSocket.
 
-### Dev Container Setup
+#### La documentación original de esta versión describe el uso de la subruta `/audiobookshelf`. Consulta la [discusión](https://github.com/advplyr/audiobookshelf/discussions/3535)
 
-The easiest way to begin developing this project is to use a dev container. An introduction to dev containers in VSCode can be found [here](https://code.visualstudio.com/docs/devcontainers/containers).
+Consulta la [documentación del proxy inverso](https://audiobookshelf.org/docs/category/reverse-proxy)
 
-Required Software:
+<br />
+
+# Contribuir
+
+Consulta la [guía de contribución](https://audiobookshelf.org/docs/contributing/general/)
+
+### Traducciones
+
+Gracias a [Weblate](https://hosted.weblate.org/engage/audiobookshelf/) por alojar de forma gratuita la plataforma de traducción. Si quieres contribuir, consulta la [guía de traducciones](https://www.audiobookshelf.org/faq#how-do-i-help-with-translations). <a href="https://hosted.weblate.org/engage/audiobookshelf/"> <img src="https://hosted.weblate.org/widget/audiobookshelf/abs-web-client/multi-auto.svg" alt="Estado de las traducciones" /> </a>
+
+<br />
+
+# Ejecutar desde el código fuente
+
+La aplicación está desarrollada con [Node.js](https://nodejs.org/).
+
+### Configurar un contenedor de desarrollo
+
+Puedes usar un contenedor para empezar a desarrollar. Consulta la [introducción a los contenedores de desarrollo en VS Code](https://code.visualstudio.com/docs/devcontainers/containers).
+
+Software necesario
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 - [VSCode](https://code.visualstudio.com/download)
 
-_Note, it is possible to use other container software than Docker and IDEs other than VSCode. However, this setup is more complicated and not covered here._
+_También puedes usar otro entorno de contenedores u otro editor. Estas instrucciones cubren Docker y VS Code._
 
 <div>
 <details>
-<summary>Install the required software on Windows with <a href=(https://docs.microsoft.com/en-us/windows/package-manager/winget/#production-recommended)>winget</a></summary>
+<summary>Instalar el software necesario en Windows con <a href=(https://docs.microsoft.com/en-us/windows/package-manager/winget/#production-recommended)>winget</a></summary>
 
 <p>
-Note: This requires a PowerShell prompt with winget installed.  You should be able to copy and paste the code block to install.  If you use an elevated PowerShell prompt, UAC will not pop up during the installs.
+Necesitas una sesión de PowerShell con winget. Puedes copiar y pegar el bloque siguiente. Si la consola ya está elevada, el control de cuentas de usuario no volverá a pedir permiso durante la instalación.
 
 ```PowerShell
 winget install -e --id Docker.DockerDesktop; `
@@ -132,7 +132,7 @@ winget install -e --id Microsoft.VisualStudioCode
 
 <div>
 <details>
-<summary>Install the required software on MacOS with <a href=(https://snapcraft.io/)>homebrew</a></summary>
+<summary>Instalar el software necesario en MacOS con <a href=(https://snapcraft.io/)>homebrew</a></summary>
 
 <p>
 
@@ -146,7 +146,7 @@ brew install --cask docker visual-studio-code
 
 <div style="padding-bottom: 1em">
 <details>
-<summary>Install the required software on Linux with <a href=(https://brew.sh/)>snap</a></summary>
+<summary>Instalar el software necesario en Linux con <a href=(https://brew.sh/)>snap</a></summary>
 
 <p>
 
@@ -159,17 +159,17 @@ sudo snap install code --classic
 </details>
 </div>
 
-After installing these packages, you can now install the [Remote Development](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.vscode-remote-extensionpack) extension for VSCode. After installing this extension open the command pallet (`ctrl+shift+p` or `cmd+shift+p`) and select the command `>Dev Containers: Rebuild and Reopen in Container`. This will cause the development environment container to be built and launched.
+Instala la extensión [Remote Development](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.vscode-remote-extensionpack) en VS Code. Abre la paleta de comandos (`ctrl+shift+p` o `cmd+shift+p`) y selecciona `>Dev Containers: Rebuild and Reopen in Container` para compilar e iniciar el contenedor.
 
-You are now ready to start development!
+Con el contenedor abierto ya puedes empezar a desarrollar.
 
-### Manual Environment Setup
+### Configurar el entorno manualmente
 
-If you don't want to use the dev container, you can still develop this project. First, you will need to install [NodeJs](https://nodejs.org/) (version 24) and [FFmpeg](https://ffmpeg.org/).
+Para trabajar sin contenedor, instala [Node.js](https://nodejs.org/) (versión 24) y [FFmpeg](https://ffmpeg.org/).
 
-Next you will need to create a `dev.js` file in the project's root directory. This contains configuration information and paths unique to your development environment. You can find an example of this file in `.devcontainer/dev.js`.
+Crea un archivo `dev.js` en la raíz del proyecto para guardar la configuración y las rutas de tu entorno. Hay un ejemplo en `.devcontainer/dev.js`.
 
-You are now ready to build the client:
+Ejecuta estos comandos para compilar el cliente
 
 ```sh
 npm ci
@@ -179,16 +179,16 @@ npm run generate
 cd ..
 ```
 
-### Development Commands
+### Comandos de desarrollo
 
-After setting up your development environment, either using the dev container or using your own custom environment, the following commands will help you run the server and client.
+Estos comandos funcionan tanto en el contenedor como en un entorno configurado manualmente.
 
-To run the server, you can use the command `npm run dev`. This will compile the server and use the client that was built when you ran `npm run generate` in the client directory or when you started the dev container. Server changes are compiled and restarted automatically. If you make changes to the client, you will need to run the command `(cd client; npm run generate)` and then restart the server. By default the client runs at `localhost:3333`, though the port can be configured in `dev.js`.
+Ejecuta `npm run dev` para compilar e iniciar el servidor con el cliente generado. Los cambios en el servidor lo recompilan y reinician automáticamente. Si cambias el cliente, ejecuta `npm run generate` en `client` y reinicia el servidor. La interfaz usa `localhost:3333` por defecto. Puedes cambiar el puerto en `dev.js`.
 
-You can also build a version of the client that supports live reloading. To do this, start the server, then run the command `(cd client; npm run dev)`. This will run a separate instance of the client at `localhost:3000` that will be automatically updated as you make changes to the client.
+Para recargar el cliente automáticamente al editarlo, inicia el servidor y ejecuta `npm run dev` en `client`. Se abrirá una instancia de desarrollo en `localhost:3000`.
 
-If you are using VSCode, this project includes a couple of pre-defined targets to speed up this process. First, if you build the project (`ctrl+shift+b` or `cmd+shift+b`) it will automatically generate the client. Next, there are debug commands for running the server and client. You can view these targets using the debug panel (bring it up with (`ctrl+shift+d` or `cmd+shift+d`):
+En VS Code, puedes generar el cliente con `ctrl+shift+b` o `cmd+shift+b`. Abre el panel de depuración con `ctrl+shift+d` o `cmd+shift+d` para elegir una de estas opciones.
 
-- `Debug server`—Run the server.
-- `Debug client (nuxt)`—Run the client with live reload.
-- `Debug server and client (nuxt)`—Runs both the preceding two debug targets.
+- `Debug server` ejecuta el servidor.
+- `Debug client (nuxt)` ejecuta el cliente con recarga automática.
+- `Debug server and client (nuxt)` ejecuta ambas opciones.

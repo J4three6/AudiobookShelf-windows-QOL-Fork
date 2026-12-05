@@ -1,17 +1,19 @@
-# Windows x64 update for Audiobookshelf v2.38.0
+# Actualización para Audiobookshelf v2.38.0 en Windows x64
 
-Install the official Windows v2.38.0 release first. Back up your Audiobookshelf data from the web interface. Exit Audiobookshelf using the notification area, run the updater, then open Audiobookshelf again and reload the browser. The updater uses the current Windows user's Audiobookshelf registry entry. It saves the original server executable beside the replacement and leaves the tray application and library data in place.
+Instala primero la versión oficial v2.38.0 para Windows. Haz un respaldo de los datos de Audiobookshelf desde la interfaz web, cierra el programa desde el área de notificaciones y ejecuta el actualizador. Después vuelve a abrir Audiobookshelf y recarga la interfaz.
 
-Run the same updater again with Audiobookshelf closed to restore the original server executable. Optional GraphRAG support files can remain on disk. The update does not install Alexa, the alternative Libros tray application, Ollama, Python, or NVIDIA runtimes.
+El actualizador detecta la instalación en el registro del usuario de Windows. Guarda una copia del ejecutable original del servidor y conserva la aplicación de bandeja y los datos de la biblioteca. Para revertir la actualización, cierra Audiobookshelf y ejecuta otra vez el mismo archivo. Los archivos auxiliares de GraphRAG pueden permanecer en el disco.
 
-## Building
+Esta edición excluye Alexa y el lanzador alternativo Libros. Ollama, Python y los componentes de NVIDIA se instalan por separado.
 
-Use a disposable copy of the application source. Run `node tools/windows-qol/prepare-server.cjs <copy>` from the repository root. This removes the Alexa routes from the installer variant and sets the original Windows URL base. The tool also configures the packaged build to locate the GraphRAG worker and to launch the GPU worker host.
+## Compilación
 
-1. Install the server and client dependencies with `npm ci` in their respective directories. Set `CYPRESS_INSTALL_BINARY=0` for the client.
-2. Set `ROUTER_BASE_PATH=/` and run `npm run generate` from the copied client folder. Run `npm run build:server` from the server folder.
-3. From the copied server folder, build the replacement with `npm exec --package=@yao-pkg/pkg@6.26.3 -- pkg --config package.json -t node24-win-x64 -o audiobookshelf.exe dist-server/index.js`.
-4. Zip the files `worker.py`, `export_graph.py`, `graph_config.py`, `requirements.txt`, `Install-GraphRAG.ps1` and `README.md` from the `graphrag` directory without their parent directory.
-5. Compile `QolInstaller.cs` with the Windows .NET Framework 4.x compiler. Use `/target:winexe /platform:x64`, reference `System.Windows.Forms.dll` and `System.IO.Compression.dll`, and embed the server and worker ZIP with `/resource:audiobookshelf.exe,QolServer /resource:GraphWorker.zip,QolGraphWorker`.
+Usa una copia temporal del código de la aplicación. Desde la raíz del repositorio, ejecuta `node tools/windows-qol/prepare-server.cjs <copia>`. La herramienta retira las rutas de Alexa, configura la ruta web original de Windows y prepara el arranque de los procesos de GraphRAG y de indexación por GPU.
 
-Ollama and GraphRAG are optional. If using GraphRAG, supply the actual EPUB index directory to `Install-GraphRAG.ps1 -IndexDirectory`; the copied installer script's default path reflects the original development setup.
+1. Instala las dependencias del servidor y del cliente con `npm ci` en sus respectivas carpetas. Para el cliente, establece `CYPRESS_INSTALL_BINARY=0`.
+2. Establece `ROUTER_BASE_PATH=/` y ejecuta `npm run generate` en la copia del cliente. Ejecuta `npm run build:server` en la carpeta del servidor.
+3. Desde la copia del servidor, empaqueta el reemplazo con `npm exec --package=@yao-pkg/pkg@6.26.3 -- pkg --config package.json -t node24-win-x64 -o audiobookshelf.exe dist-server/index.js`.
+4. Comprime los archivos `worker.py`, `export_graph.py`, `graph_config.py`, `requirements.txt`, `Install-GraphRAG.ps1` y `README.md` de la carpeta `graphrag` en un ZIP sin incluir la carpeta contenedora.
+5. Compila `QolInstaller.cs` con el compilador de .NET Framework 4.x para Windows. Usa `/target:winexe /platform:x64`, agrega las referencias `System.Windows.Forms.dll` y `System.IO.Compression.dll`, e incorpora los archivos con `/resource:audiobookshelf.exe,QolServer /resource:GraphWorker.zip,QolGraphWorker`.
+
+Ollama y GraphRAG son opcionales. Si usas GraphRAG, indica la carpeta real del índice EPUB con `Install-GraphRAG.ps1 -IndexDirectory`. La ruta predeterminada del script corresponde al entorno original de desarrollo.
