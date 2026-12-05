@@ -1,0 +1,52 @@
+# Machine-specific settings written by the Windows launcher/tray (port, index path)
+audiobookshelf-read-listen/WindowsSettings.json*
+
+# Runtime data: SQLite DB, users, tokens, Alexa credentials, metadata cache — never commit
+Data/
+Data-Read-Listen/
+ReadListen-Updates/
+*.sqlite
+*.sqlite-journal
+alexa-*.json*
+
+# Dependencies
+node_modules/
+
+# Build output
+audiobookshelf-read-listen/dist/
+audiobookshelf-read-listen/dist-server/
+audiobookshelf-read-listen/client/dist/
+audiobookshelf-read-listen/client/dist-root-*/
+audiobookshelf-read-listen/client/dist-prefixed/
+audiobookshelf-read-listen/client/.nuxt/
+audiobookshelf-windows-2.38.0/bin/
+audiobookshelf-windows-2.38.0/obj/
+
+# Third-party Windows binaries (ffmpeg, sqlite ext, compiled launcher)
+audiobookshelf-read-listen/windows-runtime/
+*.exe
+*.dll
+*.dll.ver
+
+# Tooling / OS
+.DS_Store
+.env
+.env.*
+*.log
+.nyc_output/
+coverage/
+.vscode/
+.idea/
+
+# Local browser-test artifacts
+.playwright-mcp/
+
+# Previous embedded Git repositories and local release state
+**/.git-upstream-*/
+.release-local/
+.commit-local/
+
+# Python runtime artifacts (GraphRAG dependencies live outside this repository)
+__pycache__/
+*.pyc
+.venv/
