@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## v2.38.0-qol.2 · 6 de diciembre de 2026
+
+- El lector EPUB ofrece páginas o desplazamiento continuo por capítulo. En modo páginas admite gestos horizontales y toques en márgenes laterales de ancho configurable.
+- Añade el tema negro puro y sincroniza el color del área superior del iPhone con el tema del lector.
+- El selector de narrador reúne los audiolibros vinculados y las voces TTS locales. Admite detección de español, francés, inglés, ruso e italiano y un reproductor compacto que salta por oraciones.
+- La narración comienza en el texto visible o mediante doble clic. El cambio de narrador intenta mantener la posición de lectura y el lector puede cerrarse por separado del reproductor de audiolibros.
+- El ZIP para Windows x64 incorpora un instalador que descarga y verifica la base v2.38.0 cuando hace falta. Incluye un script para restaurar el servidor original.
+
 ## AudiobookShelf-windows-QOL-Fork · 5 de diciembre de 2026
 
 Cambios de Read & Listen (Libros) respecto a [Audiobookshelf v2.38.0](https://github.com/advplyr/audiobookshelf/releases/tag/v2.38.0). La referencia del instalador de Windows es [audiobookshelf-windows v2.38.0](https://github.com/mikiher/audiobookshelf-windows/releases/tag/v2.38.0).

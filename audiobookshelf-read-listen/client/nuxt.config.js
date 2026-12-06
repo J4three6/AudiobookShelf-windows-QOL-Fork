@@ -151,7 +151,14 @@ module.exports = {
   },
 
   // Build Configuration: https://go.nuxtjs.dev/config-build
-  build: {},
+  build: {
+    transpile: ['tinyld'],
+    extend(config) {
+      // Webpack 4 does not resolve package export subpaths and otherwise parses WASM as a module.
+      config.resolve.alias['tinyld/light$'] = join(__dirname, 'node_modules/tinyld/dist/tinyld.light.browser.js')
+      config.module.rules.push({ resourceQuery: /epub-tts-binary/, type: 'javascript/auto' })
+    }
+  },
   watchers: {
     webpack: {
       aggregateTimeout: 300,

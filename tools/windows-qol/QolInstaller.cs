@@ -8,24 +8,26 @@ using Microsoft.Win32;
 
 internal static class QolInstaller
 {
-    private const string Title = "Audiobookshelf QOL Update";
+    private const string Title = "Audiobookshelf QOL";
     private const string ServerName = "audiobookshelf.exe";
     private const string BackupName = "audiobookshelf-original-2.38.0.exe";
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         try
         {
             string folder = GetInstallDirectory();
             string server = Path.Combine(folder, ServerName);
             string backup = Path.Combine(folder, BackupName);
-            bool restore = File.Exists(backup);
-            string question = restore
-                ? "Restore the original Audiobookshelf v2.38.0 server?"
-                : "Install the QOL update over Audiobookshelf v2.38.0? The original server executable will be backed up.";
-            if (MessageBox.Show(question, Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
-                return 0;
+            if (args.Length != 1 || (args[0] != "--install" && args[0] != "--restore"))
+                throw new ArgumentException("Ejecuta Instalar.bat o Restaurar.bat.");
+            bool restore = args[0] == "--restore";
+            if (restore && !File.Exists(backup))
+                throw new FileNotFoundException("No se encontró una copia del servidor original.");
+            if (restore && MessageBox.Show("¿Restaurar el servidor original v2.38.0?", Title,
+                    MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
+                return 2;
 
             EnsureClosed();
             if (restore)
@@ -33,8 +35,8 @@ internal static class QolInstaller
             else
                 Install(folder, server, backup);
 
-            MessageBox.Show(restore ? "Original server restored. You can open Audiobookshelf again."
-                                    : "Update installed. Open Audiobookshelf again and reload the web app.",
+            MessageBox.Show(restore ? "Servidor original restaurado."
+                                    : "Actualización instalada. Abre Audiobookshelf y recarga la interfaz web.",
                             Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 0;
         }
@@ -70,7 +72,7 @@ internal static class QolInstaller
             try
             {
                 if (processes.Length > 0)
-                    throw new InvalidOperationException("Exit Audiobookshelf from the Windows notification area and run this updater again.");
+                    throw new InvalidOperationException("Cierra Audiobookshelf desde el área de notificaciones y vuelve a ejecutar el archivo .bat.");
             }
             finally
             {
@@ -82,8 +84,6 @@ internal static class QolInstaller
 
     internal static void Install(string folder, string server, string backup)
     {
-        if (File.Exists(backup))
-            throw new IOException("An original-server backup already exists.");
         string incomingServer = Path.Combine(folder, ".qol-server-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -91,7 +91,8 @@ internal static class QolInstaller
             using (FileStream output = new FileStream(incomingServer, FileMode.CreateNew))
                 asset.CopyTo(output);
             InstallGraphWorker(folder);
-            File.Replace(incomingServer, server, backup);
+            // Preserve the stock executable when upgrading an existing QOL installation.
+            File.Replace(incomingServer, server, File.Exists(backup) ? null : backup);
         }
         finally
         {

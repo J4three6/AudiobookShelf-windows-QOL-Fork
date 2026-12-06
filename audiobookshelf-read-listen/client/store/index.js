@@ -174,6 +174,7 @@ export const mutations = {
   setMediaPlaying(state, payload) {
     if (!payload) {
       state.streamLibraryItem = null
+      state.readListenAudioId = null
       state.streamEpisodeId = null
       state.streamIsPlaying = false
       state.playerQueueItems = []

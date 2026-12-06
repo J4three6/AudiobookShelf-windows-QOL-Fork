@@ -1,33 +1,30 @@
 <template>
   <div id="epub-reader" :style="{ '--abs-search-accent': searchAccent }" class="flex h-full w-full flex-col pt-16">
-    <div class="flex min-h-0 flex-1 items-center justify-center">
-      <button type="button" aria-label="Previous page" class="w-24 shrink-0 h-full hidden sm:flex items-center overflow-x-hidden justify-center opacity-50 hover:opacity-100">
+    <div class="relative flex min-h-0 flex-1 items-center justify-center" @wheel.passive="pauseNarrationFollow">
+      <button v-if="!scrollReading" type="button" aria-label="Previous page" class="w-24 shrink-0 h-full hidden sm:flex items-center overflow-x-hidden justify-center opacity-50 hover:opacity-100">
         <span v-if="hasPrev" class="material-symbols text-6xl" @mousedown.prevent @click="prev">chevron_left</span>
       </button>
-      <div id="frame" ref="frame" class="h-full min-w-0 w-full sm:h-4/5">
+      <div id="frame" ref="frame" class="relative h-full min-w-0 w-full" :class="scrollReading ? 'mx-3 max-w-3xl sm:mx-8' : 'epub-paginated-frame sm:h-4/5'">
         <div id="viewer"></div>
+        <div v-if="!scrollReading && readerPageMarginWidth" @touchstart.passive="beginMarginTouch" @touchmove="moveMarginTouch">
+          <button type="button" class="epub-page-margin absolute inset-y-0 left-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: readerPageMarginWidth + 'px' }" :aria-label="$strings.ButtonEpubPageLeft" @click.stop="turnPage(-1)" />
+          <button type="button" class="epub-page-margin absolute inset-y-0 right-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: readerPageMarginWidth + 'px' }" :aria-label="$strings.ButtonEpubPageRight" @click.stop="turnPage(1)" />
+        </div>
       </div>
-      <button type="button" aria-label="Next page" class="w-24 shrink-0 h-full hidden sm:flex items-center justify-center overflow-x-hidden opacity-50 hover:opacity-100">
+      <button v-if="!scrollReading" type="button" aria-label="Next page" class="w-24 shrink-0 h-full hidden sm:flex items-center justify-center overflow-x-hidden opacity-50 hover:opacity-100">
         <span v-if="hasNext" class="material-symbols text-6xl" @mousedown.prevent @click="next">chevron_right</span>
       </button>
+      <button v-if="canReturnToNarration" type="button" class="absolute bottom-2 right-16 z-10 min-h-11 rounded bg-primary px-3 text-sm text-white shadow-lg" @click="resumeNarrationFollow">
+        {{ $strings.ButtonEpubReturnToNarration }}
+      </button>
+      <readers-epub-narration-menu ref="narrationMenu" :narrations="narrations" :voices="ttsVoiceOptions" :last-choice="lastNarration" :tts-available="ttsAvailable" :ready="!!readingLocation" :loading="narrationLoading" :can-narrate-here="hasReadListenAlignment" @narrate-here="playFromCurrentPage(true)" @audiobook="selectNarration($event, true)" @tts="chooseNarrationVoice" @opening="refreshTtsVoices" @dismiss="clearPendingNarration" />
     </div>
-    <div class="flex shrink-0 items-center justify-between gap-1 px-2 pb-1 sm:justify-end sm:px-4" :class="{ 'sm:hidden': narrations.length <= 1 }">
-      <button type="button" aria-label="Previous page" :disabled="!hasPrev" class="flex h-11 w-9 shrink-0 items-center justify-center disabled:opacity-30 sm:hidden" @click="prev">
-        <span class="material-symbols text-3xl">chevron_left</span>
-      </button>
-      <button v-if="hasReadListenAlignment" type="button" class="min-h-11 shrink-0 rounded bg-white/10 px-2 text-sm sm:hidden" :disabled="narrationLoading" @click="playFromCurrentPage">
-        {{ searchResultCfi ? $strings.LabelReadListenPlayHere : $strings.LabelReadListenPlayPage }}
-      </button>
-      <label v-if="narrations.length > 1" class="min-w-0 text-xs sm:flex sm:items-center sm:gap-1">
-        <span>{{ $strings.LabelReadListenNarrator }}</span>
-        <select ref="narrationSelect" :value="narrationId" :disabled="narrationLoading" class="block w-full max-w-56 truncate rounded bg-bg px-1 py-1 text-white sm:w-auto" @change="selectNarration($event.target.value)">
-          <option value="" disabled>{{ $strings.LabelReadListenChooseNarrator }}</option>
-          <option v-for="option in narrations" :key="option.audioItemId" :value="option.audioItemId">{{ option.narrationLabel }}</option>
-        </select>
-      </label>
-      <button type="button" aria-label="Next page" :disabled="!hasNext" class="flex h-11 w-9 shrink-0 items-center justify-center disabled:opacity-30 sm:hidden" @click="next">
-        <span class="material-symbols text-3xl">chevron_right</span>
-      </button>
+    <div v-if="ttsActive" class="relative shrink-0 bg-primary px-2 pt-2 pb-1 text-white" :style="{ '--abs-player-accent': readListenColors.word }">
+      <div class="mb-[9px] h-2 w-full overflow-hidden bg-gray-700" role="progressbar" :aria-label="$strings.LabelProgress" :aria-valuenow="ttsSentences.length ? Math.round((ttsCursor / ttsSentences.length) * 100) : 0">
+        <div class="h-full bg-[var(--abs-player-accent)]" :style="{ width: (ttsSentences.length ? (ttsCursor / ttsSentences.length) * 100 : 0) + '%' }" />
+      </div>
+      <player-playback-controls compact sentences :paused="ttsPaused" :seek-loading="ttsLoading" :has-next-chapter="hasTtsNextChapter" @prevChapter="seekTtsSection(-1, true)" @next="seekTtsSection(1, true)" @jumpBackward="stepTtsSentence(-1)" @jumpForward="stepTtsSentence(1)" @playPause="toggleTts" />
+      <button type="button" class="material-symbols absolute right-2 bottom-1 flex h-9 w-9 items-center justify-center text-2xl" :aria-label="$strings.ButtonTtsStop" :title="$strings.ButtonTtsStop" @click="stopTts">close</button>
     </div>
     <div v-if="chapterProgress !== null" role="progressbar" :aria-label="$strings.LabelEpubChapterProgress" :aria-valuenow="chapterProgress" class="relative h-[3px] w-full shrink-0 overflow-hidden">
       <div class="absolute inset-0 bg-current opacity-15" />
@@ -40,6 +37,9 @@
 import { getEpubChapterProgress } from '@/utils/epubChapterProgress'
 import { locatePassage } from '@/utils/epubPassageLocator'
 import ePub from 'epubjs'
+import epubTts from '@/mixins/epubTts'
+import { ttsWordAtPoint } from '@/utils/epubTtsText'
+import { pageSwipe, pageMarginWidth, visibleTextRect } from '@/utils/epubReadingLayout'
 import { defaultEpubTypography, defaultReadListenColors } from '@/plugins/constants'
 import { colorsFromCover, contrastTextColor, groupsInDocument, indexAlignment, makeRange, timeForWord, wordAtTime } from '@/players/ReadListen'
 
@@ -49,6 +49,7 @@ import { colorsFromCover, contrastTextColor, groupsInDocument, indexAlignment, m
  * @property {ePub.Rendition} rendition
  */
 export default {
+  mixins: [epubTts],
   props: {
     libraryItem: {
       type: Object,
@@ -63,6 +64,7 @@ export default {
       hasReadListenAlignment: false,
       narrations: [],
       narrationId: '',
+      lastNarration: null,
       narrationLoading: false,
       searchResultCfi: null,
       /** @type {ePub.Book} */
@@ -71,20 +73,25 @@ export default {
       rendition: null,
       chapters: [],
       readingLocation: null,
+      narrationFollowing: true,
       locationsReady: false,
       ereaderSettings: {
         theme: 'dark',
         invertMonochromeSvg: false,
         showChapterProgress: true,
+        ttsDoubleClick: true,
         font: 'serif',
         ...defaultEpubTypography,
         spread: 'auto',
+        flow: 'paginated',
+        pageMarginWidth: 36,
         textStroke: 0
       }
     }
   },
   watch: {
     readListenTime: 'followAudio',
+    chapters: 'updateReadingSeparators',
     readListenCoverSrc: 'loadCoverHighlightColors',
     readListenAudioId() {
       this.followAudio()
@@ -94,6 +101,16 @@ export default {
     }
   },
   computed: {
+    readerPageMarginWidth() {
+      return pageMarginWidth(this.ereaderSettings.pageMarginWidth)
+    },
+    scrollReading() {
+      return this.ereaderSettings.flow === 'scrolled-continuous'
+    },
+    canReturnToNarration() {
+      return !this.narrationFollowing && this.hasReadListenAlignment && !!this.readListenAudioId &&
+        this.$store.state.streamLibraryItem?.id === this.readListenAudioId
+    },
     chapterBoundaries() {
       const compare = new ePub.CFI().compare
       return this.flattenChapters(structuredClone(this.chapters)).map(({ cfi }) => cfi).sort(compare)
@@ -166,7 +183,8 @@ export default {
     },
     themeRules() {
       const theme = this.ereaderSettings.theme
-      const isDark = theme === 'dark'
+      const isBlack = theme === 'black'
+      const isDark = isBlack || theme === 'dark'
       const isSepia = theme === 'sepia'
 
       const fontColor = isDark
@@ -176,7 +194,7 @@ export default {
         : '#000'
 
       const backgroundColor = isDark
-        ? 'rgb(35 35 35)'
+        ? (isBlack ? '#000' : 'rgb(35 35 35)')
         : isSepia
         ? 'rgb(244, 236, 216)'
         : 'rgb(255, 255, 255)'
@@ -257,12 +275,32 @@ export default {
     narrationStorageKey() {
       return `readListenNarrator-${this.libraryItemId}-${this.fileId || ''}`
     },
+    loadLastNarration() {
+      try {
+        const key = this.narrationStorageKey()
+        const choice = JSON.parse(localStorage.getItem(key + '-last'))
+        const previous = localStorage.getItem(key)
+        if (typeof choice?.id === 'string' && ['audiobook', 'tts'].includes(choice.type)) {
+          this.lastNarration = choice
+          if (choice.type === 'tts') this.ttsChoice = choice.id
+        } else if (previous) {
+          this.lastNarration = { type: 'audiobook', id: previous }
+        }
+      } catch {}
+    },
+    rememberNarration(type, id) {
+      this.lastNarration = { type, id }
+      try {
+        localStorage.setItem(this.narrationStorageKey() + '-last', JSON.stringify(this.lastNarration))
+      } catch {}
+    },
     async loadReadListen() {
       try {
         const result = await this.$axios.$get(this.readListenUrl() + '&narrations=1', { progress: false })
         if (this._isDestroyed) return
         // During an update the previous server can still return a single link.
         if (result.chapters) {
+          this.narrations = [{ audioItemId: result.audioItemId, narrationLabel: result.narrationLabel || this.$strings.LabelNarrationAudiobook }]
           this.narrationId = result.audioItemId
           this.applyNarration(result)
           return
@@ -288,34 +326,54 @@ export default {
       this._readListenViews.forEach(({ contents }) => contents.document?.documentElement.setAttribute('data-abs-synced-epub', ''))
       this.followAudio()
     },
-    async selectNarration(id) {
+    clearPendingNarration() {
+      this._pendingNarration = null
+    },
+    chooseNarrationVoice(choice) {
+      this.clearPendingNarration()
+      this.rememberNarration('tts', choice)
+      const word = this._highlightedEntry && this._highlightedRange
+      const start = word && this._highlightedWindow?.frameElement?.isConnected
+        ? { index: word.index, cfi: word.cfi }
+        : null
+      this.chooseTtsVoice(choice, start)
+    },
+    async selectNarration(id, fromPage = false) {
       if (!id || this.narrationLoading || !this._alignment) return
+      const switchingFromTts = this.ttsActive
+      const ttsCfi = switchingFromTts && (this._ttsWordCfi || this._ttsExcerpt?.cfi || this.ttsSentences[this.ttsCursor]?.startCfi || this._ttsStart?.start.cfi)
       const active = this.$store.state.streamLibraryItem?.id === this._alignment.audioItemId && this.readListenAudioId === this._alignment.audioItemId
       const pending = this._pendingNarration
+      const clock = this._readListenClock
+      const seconds = clock?.id === this._alignment.audioItemId ? clock.seconds : this.readListenTime
+      const position = pending?.position || (active && wordAtTime(this._alignment.timeline, seconds * 1000))
+      const autoPlay = switchingFromTts ? !this.ttsPaused : !!pending || this.$store.state.streamIsPlaying
       this._pendingNarration = null
-      const previous = this.narrationId
       this.narrationLoading = true
       try {
         const link = id === this._alignment.audioItemId ? null : await this.fetchNarration(id)
         if (this._isDestroyed) return
-        const position = pending?.position || (active && wordAtTime(this._alignment.timeline, this.readListenTime * 1000))
-        const autoPlay = !!pending || this.$store.state.streamIsPlaying
         const next = link ? indexAlignment(link.chapters) : this._alignment
         const chapter = position && next.chapters.find((entry) =>
           entry.href === position.chapter.href && entry.fragment === position.chapter.fragment && entry.wordCount === position.chapter.wordCount)
-        const time = chapter && timeForWord(chapter, position.index)
-        if ((active || pending) && !Number.isFinite(time)) {
+        const time = switchingFromTts
+          ? (ttsCfi ? this.narrationAtCfi(ttsCfi, next)?.time : null)
+          : chapter && timeForWord(chapter, position.index)
+        if ((switchingFromTts || active || pending) && !Number.isFinite(time)) {
           this.$toast.info(this.$strings.MessageReadListenResultNotTimed)
-          this.$refs.narrationSelect.value = previous
           return
         }
         this.narrationId = id
-        localStorage.setItem(this.narrationStorageKey(), id)
+        try { localStorage.setItem(this.narrationStorageKey(), id) } catch {}
+        this.rememberNarration('audiobook', id)
         if (link) this.applyNarration(link)
         if (Number.isFinite(time)) this.startReaderNarration(time, autoPlay)
+        else if (fromPage) {
+          this.narrationLoading = false
+          this.playFromCurrentPage()
+        }
       } catch {
         if (!this._isDestroyed) {
-          this.$refs.narrationSelect.value = previous
           this.$toast.error(this.$strings.MessageReadListenOpenFailed)
         }
       } finally {
@@ -334,17 +392,35 @@ export default {
       this.applyReadListenColors(contents)
       if (this._alignment) contents.document.documentElement.setAttribute('data-abs-synced-epub', '')
       contents.addStylesheetRules({
-        'html[data-abs-synced-epub], html[data-abs-synced-epub] body': { 'touch-action': 'none!important' },
-        '::highlight(abs-read-listen-sentence)': { 'background-color': 'var(--abs-read-listen-sentence-color)' },
-        '::highlight(abs-read-listen-word)': { 'background-color': 'var(--abs-read-listen-word-color)', color: 'var(--abs-read-listen-word-text)' }
+        'html[data-abs-next-section] body::after, .abs-reader-chapter-start::before': { content: '""', display: 'block', margin: '2rem auto', width: '3rem', 'border-top': '1px solid currentColor', opacity: '0.25' },
+        '::highlight(abs-tts-sentence), ::highlight(abs-read-listen-sentence)': { 'background-color': 'var(--abs-read-listen-sentence-color)' },
+        '::highlight(abs-tts-word), ::highlight(abs-read-listen-word)': { 'background-color': 'var(--abs-read-listen-word-color)', color: 'var(--abs-read-listen-word-text)' }
       })
       this.listenForWordTaps(contents, section)
-      this._readListenViews.set(section.index, { contents, section })
+      const view = { contents, section }
+      this._readListenViews.set(section.index, view)
+      this.markReadingSeparators(view)
+    },
+    updateReadingSeparators() {
+      for (const view of this._readListenViews.values()) this.markReadingSeparators(view)
+    },
+    markReadingSeparators({ contents, section }) {
+      const doc = contents.document
+      if (!doc) return
+      for (const node of doc.querySelectorAll('.abs-reader-chapter-start')) node.classList.remove('abs-reader-chapter-start')
+      doc.documentElement.toggleAttribute('data-abs-next-section', this.scrollReading && !this.chapterBoundaries.length && !!section.next())
+      if (!this.scrollReading) return
+
+      for (const cfi of this.chapterBoundaries.slice(1)) {
+        if (new ePub.CFI(cfi).spinePos !== section.index) continue
+        const node = contents.range(cfi)?.startContainer
+        const element = node?.nodeType === 1 ? node : node?.parentElement
+        const block = element?.closest('h1,h2,h3,h4,h5,h6,p,section,div')
+        if (block) block.classList.add('abs-reader-chapter-start')
+      }
     },
     listenForWordTaps(contents, section) {
       const doc = contents.document
-      let press = null
-      let lastTap = null
       let lastTouch = -Infinity
       const mouseDoubleClickMs = 500
       const mouseMoveTolerancePx = 5
@@ -389,62 +465,91 @@ export default {
         }
         lastMouseRelease = event.timeStamp
       }, true)
-      doc.addEventListener('touchstart', (event) => {
+      this.listenForReadingGestures(contents, (event) => {
         lastTouch = event.timeStamp
         cancelMouseClick()
-        press = null
-        if (event.touches.length !== 1) {
-          lastTap = null
-          return
-        }
+      })
+    },
+    listenForReadingGestures(contents, markTouch) {
+      const doc = contents.document
+      let start
+      doc.addEventListener('wheel', () => this.pauseNarrationFollow(), { passive: true })
+      doc.addEventListener('touchstart', (event) => {
+        markTouch(event)
+        start = null
+        if (event.touches.length !== 1 || event.target.closest?.('button,input,select,textarea,[contenteditable]')) return
         const touch = event.touches[0]
-        const { clientX, clientY, identifier } = touch
-        if (!this._alignment || event.target.closest?.('a,button,img,svg')) {
-          lastTap = null
-          return
-        }
-        // Safari's native double-tap zoom can consume the second touch.
+        start = { id: touch.identifier, x: touch.clientX, y: touch.clientY, time: event.timeStamp }
+      }, { passive: true })
+      const swipe = (event, touch) => {
+        if (!start || !touch || this.scrollReading || contents.window.getSelection()?.isCollapsed === false) return
+        const direction = pageSwipe(start, touch, event.timeStamp)
+        if (!direction) return
         if (event.cancelable) event.preventDefault()
-        press = { identifier, x: clientX, y: clientY, target: event.target, startedAt: event.timeStamp }
-      }, { passive: false })
-      const cancel = () => {
-        press = null
-        lastTap = null
+        start = null
+        this.turnPage(direction)
       }
       doc.addEventListener('touchmove', (event) => {
+        if (event.touches.length !== 1) { start = null; return }
         const touch = event.touches[0]
-        if (press && (!touch || Math.hypot(touch.clientX - press.x, touch.clientY - press.y) > 10)) cancel()
-      }, { passive: true })
-      doc.addEventListener('touchcancel', cancel)
+        if (start && Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 12) this.pauseNarrationFollow()
+        // Safari may cancel the release event after it takes over a pan.
+        // Commit a horizontal swipe while the original touch is still active.
+        swipe(event, touch)
+      }, { capture: true, passive: false })
+      doc.addEventListener('touchcancel', () => { start = null }, { passive: true })
       doc.addEventListener('touchend', (event) => {
-        lastTouch = event.timeStamp
-        const tap = press
-        press = null
-        const touch = Array.from(event.changedTouches).find((item) => item.identifier === tap?.identifier)
-        if (!touch || event.timeStamp - tap.startedAt > 300 || Math.hypot(touch.clientX - tap.x, touch.clientY - tap.y) > 10) {
-          lastTap = null
-          return
-        }
-        if (event.cancelable) event.preventDefault()
-        const doubleTap = lastTap && event.timeStamp - lastTap.endedAt <= 450 && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) <= 26
-        lastTap = doubleTap ? null : { x: tap.x, y: tap.y, endedAt: event.timeStamp }
-        if (doubleTap && !this._isDestroyed && this._readListenViews.get(section.index)?.contents === contents) {
-          const time = this.readListenTimeAtPoint({ target: tap.target, clientX: tap.x, clientY: tap.y }, contents, section, true)
-          if (Number.isFinite(time)) this.playFromReaderTime(time, contents)
-        }
-      }, { passive: false })
+        markTouch(event)
+        const touch = Array.from(event.changedTouches).find(({ identifier }) => identifier === start?.id)
+        swipe(event, touch)
+        start = null
+      }, { capture: true, passive: false })
     },
-    readListenWords(view) {
-      if (view.alignment !== this._alignment) {
-        view.groups = groupsInDocument(view.contents, view.section, this._alignment.chapters)
-        view.alignment = this._alignment
+    beginMarginTouch(event) {
+      const touch = event.touches[0]
+      this._epubMarginSwipe = event.touches.length === 1
+        ? { x: touch.clientX, y: touch.clientY, id: touch.identifier, time: event.timeStamp }
+        : null
+    },
+    moveMarginTouch(event) {
+      const start = this._epubMarginSwipe
+      if (!start || event.touches.length !== 1) return
+      const touch = event.touches[0]
+      if (touch.identifier !== start.id) return
+      const direction = pageSwipe(start, touch, event.timeStamp)
+      if (direction && event.cancelable) {
+        event.preventDefault()
+        this._epubMarginSwipe = null
+        this.turnPage(direction)
+      }
+    },
+    turnPage(direction) {
+      if (this.scrollReading || !this.rendition?.manager) return
+      const forward = this.rendition.settings.direction === 'rtl' ? direction < 0 : direction > 0
+      if (forward ? this.hasNext : this.hasPrev) return forward ? this.next() : this.prev()
+    },
+    readListenWords(view, alignment = this._alignment) {
+      if (view.alignment !== alignment) {
+        view.groups = groupsInDocument(view.contents, view.section, alignment.chapters)
+        view.alignment = alignment
       }
       return view.groups
     },
-    playFromWord(event, contents, section) {
-      const time = this.readListenTimeAtPoint(event, contents, section)
+    startTtsAtWord(event, contents, section) {
+      if (!this.ttsAvailable || event.target.closest?.('a, button, nav, [hidden], [aria-hidden="true"]')) return
+      const wordStart = ttsWordAtPoint(contents.document, event.clientX, event.clientY)
+      if (!wordStart) return
+      event.preventDefault?.()
+      this.startTts({ index: section.index, cfi: contents.cfiFromRange(wordStart) }, true)
+    },
+    playFromWord(event, contents, section, requireWordHit = false) {
+      const audiobookSelected = this.lastNarration?.type === 'audiobook' && this.narrations.some(({ audioItemId }) => audioItemId === this.lastNarration.id)
+      if (this.ereaderSettings.ttsDoubleClick && !audiobookSelected) {
+        return this.startTtsAtWord(event, contents, section)
+      }
+      const time = this.readListenTimeAtPoint(event, contents, section, requireWordHit)
       if (!Number.isFinite(time)) return
-      event.preventDefault()
+      event.preventDefault?.()
       this.playFromReaderTime(time, contents)
     },
     readListenTimeAtPoint(event, contents, section, requireWordHit = false) {
@@ -477,69 +582,71 @@ export default {
         if (index >= 0) return timeForWord(chapter, index)
       }
     },
-    playFromSearchResult() {
-      const section = new ePub.CFI(this.searchResultCfi).spinePos
+    narrationAtCfi(cfi, alignment = this._alignment) {
+      const section = new ePub.CFI(cfi).spinePos
       const view = this._readListenViews.get(section)
-      const match = view?.contents.range(this.searchResultCfi)
-      if (match) {
-        for (const [chapter, words] of this.readListenWords(view)) {
-          const index = words.findIndex((word, wordIndex) => {
-            if (!Number.isFinite(timeForWord(chapter, wordIndex))) return false
-            if (word.node === match.endContainer && word.start === match.endOffset) return false
-            if (match.isPointInRange(word.node, word.start)) return true
-            const range = makeRange(word)
-            if (range.endContainer === match.startContainer && range.endOffset === match.startOffset) return false
-            return range.isPointInRange(match.startContainer, match.startOffset)
-          })
-          if (index >= 0) {
-            this.playFromReaderTime(timeForWord(chapter, index), view.contents)
-            return
-          }
-        }
+      const match = view?.contents.range(cfi)
+      if (!match || !alignment) return null
+      for (const [chapter, words] of this.readListenWords(view, alignment)) {
+        const index = words.findIndex((word, wordIndex) => {
+          if (!Number.isFinite(timeForWord(chapter, wordIndex))) return false
+          if (!match.collapsed && word.node === match.endContainer && word.start === match.endOffset) return false
+          if (match.isPointInRange(word.node, word.start)) return true
+          const range = makeRange(word)
+          if (range.endContainer === match.startContainer && range.endOffset === match.startOffset) return false
+          return range.isPointInRange(match.startContainer, match.startOffset)
+        })
+        if (index >= 0) return { time: timeForWord(chapter, index), contents: view.contents }
       }
-      this.$toast.info(this.$strings.MessageReadListenResultNotTimed)
+      return null
     },
-    playFromCurrentPage() {
-      if (this.searchResultCfi) return this.playFromSearchResult()
+    playFromSearchResult() {
+      const match = this.narrationAtCfi(this.searchResultCfi)
+      if (match) this.playFromReaderTime(match.time, match.contents)
+      else this.$toast.info(this.$strings.MessageReadListenResultNotTimed)
+    },
+    playFromCurrentPage(visibleOnly = false) {
+      if (!visibleOnly && this.searchResultCfi) return this.playFromSearchResult()
       const manager = this.rendition?.manager
       if (!manager?.container || !this._alignment) return
       const viewport = manager.container.getBoundingClientRect()
       const views = manager.visible().slice().sort((a, b) => a.index - b.index)
+      let partial
+
       for (const rendered of views) {
         const view = this._readListenViews.get(rendered.index)
         const iframe = view?.contents.window.frameElement
         if (!iframe?.isConnected) continue
         const frame = iframe.getBoundingClientRect()
         for (const [chapter, words] of this.readListenWords(view)) {
-          const index = words.findIndex((word, wordIndex) => {
-            if (!Number.isFinite(timeForWord(chapter, wordIndex))) return false
-            return Array.from(makeRange(word).getClientRects()).some((rect) => {
-              const x = frame.left + rect.left + rect.width / 2
-              const y = frame.top + rect.top + rect.height / 2
-              return rect.width > 0 && rect.height > 0 && x >= viewport.left && x < viewport.right && y >= viewport.top && y < viewport.bottom
-            })
-          })
-          if (index >= 0) {
-            this.playFromReaderTime(timeForWord(chapter, index), view.contents)
-            return
+          for (const [index, word] of words.entries()) {
+            const rects = Array.from(makeRange(word).getClientRects())
+            if (!rects.some((rect) => visibleTextRect(rect, viewport, frame, false))) continue
+            const time = timeForWord(chapter, index)
+            if (!Number.isFinite(time)) continue
+            if (rects.some((rect) => visibleTextRect(rect, viewport, frame, true))) {
+              return this.playFromReaderTime(time, view.contents)
+            }
+            partial ||= { time, contents: view.contents }
           }
         }
       }
-      this.$toast.info(this.$strings.MessageReadListenPageNotTimed)
+      if (partial) this.playFromReaderTime(partial.time, partial.contents)
+      else this.$toast.info(this.$strings.MessageReadListenPageNotTimed)
     },
     playFromReaderTime(time, contents) {
       if (this.narrationLoading) return
       contents.window.getSelection()?.removeAllRanges()
       if (this.narrations.length > 1 && !this.narrationId) {
         this._pendingNarration = { position: wordAtTime(this._alignment.timeline, time) }
-        const select = this.$refs.narrationSelect
-        select?.focus()
-        try { select?.showPicker?.() } catch {}
+        this.$refs.narrationMenu?.showMenu()
         return
       }
       this.startReaderNarration(time, true)
     },
     startReaderNarration(time, autoPlay) {
+      this.narrationFollowing = true
+      this.stopTts()
       this.clearSearchResult()
       this.$eventBus.$emit('play-item', { libraryItemId: this._alignment.audioItemId, startTime: time / 1000, autoPlay, readListen: true, readerItemId: this.libraryItemId })
     },
@@ -549,16 +656,20 @@ export default {
       highlights?.delete('abs-read-listen-word')
       this._highlightedWindow = null
       this._highlightedEntry = null
+      this._highlightedRange = null
       this._highlightedSentence = null
     },
     async followAudio(seconds = this.readListenTime) {
-      if (this.searchResultCfi || !this._alignment || !this.rendition?.manager || this._followingAudio) return
+      if (this.ttsActive || this.searchResultCfi || !this._alignment || !this.rendition?.manager) return
+      const alignment = this._alignment
       if (this.readListenAudioId !== this._alignment.audioItemId || this.$store.state.streamLibraryItem?.id !== this.readListenAudioId) {
         this.clearReadListenHighlights()
         return
       }
       const time = seconds * 1000
       if (!Number.isFinite(time)) return
+      this._readListenClock = { id: alignment.audioItemId, seconds }
+      if (!this.narrationFollowing || this._followingAudio) return
       const entry = wordAtTime(this._alignment.timeline, time)
       if (!entry) {
         this.clearReadListenHighlights()
@@ -578,7 +689,7 @@ export default {
           await this.rendition.display(section.index)
           view = this._readListenViews.get(section.index)
         }
-        if (!view || this._isDestroyed || this.searchResultCfi) return
+        if (!view || this._isDestroyed || !this.narrationFollowing || this.ttsActive || this._alignment !== alignment || this.searchResultCfi) return
         const words = this.readListenWords(view).get(chapter)
         const word = words?.[index]
         if (!word) return
@@ -592,7 +703,7 @@ export default {
           const cfi = view.contents.cfiFromRange(range)
           await this.rendition.display(cfi)
         }
-        if (this._isDestroyed || this.searchResultCfi) return
+        if (this._isDestroyed || !this.narrationFollowing || this.ttsActive || this._alignment !== alignment || this.searchResultCfi) return
         const rendered = this._readListenViews.get(section.index)
         const currentWord = rendered && this.readListenWords(rendered).get(chapter)?.[index]
         const win = rendered?.contents.window
@@ -612,6 +723,7 @@ export default {
         }
         this._highlightedWindow = win
         this._highlightedEntry = entry
+        this._highlightedRange = { index: section.index, cfi: rendered.contents.cfiFromRange(makeRange(currentWord)) }
         this._highlightedSpoken = spoken
       } catch (error) {
         if (!this._isDestroyed) console.error('Could not follow audio in EPUB', error)
@@ -619,32 +731,54 @@ export default {
         this._followingAudio = false
       }
     },
+    pauseNarrationFollow() {
+      if (!this.narrationFollowing || !this.readListenAudioId || this.$store.state.streamLibraryItem?.id !== this.readListenAudioId) return
+      this.narrationFollowing = false
+      this.clearReadListenHighlights()
+    },
+    resumeNarrationFollow() {
+      this.narrationFollowing = true
+      this.clearSearchResult()
+      const clock = this._readListenClock
+      this.followAudio(clock?.id === this.readListenAudioId ? clock.seconds : this.readListenTime)
+    },
     updateSettings(settings) {
       this.ereaderSettings = settings
-
       if (!this.rendition) return
 
+      const flow = this.scrollReading ? 'scrolled-continuous' : 'paginated'
+      if (this.rendition.settings.flow !== flow) {
+        this.pauseNarrationFollow()
+        // epub.js uses the start CFI of the current location when reflowing.
+        this.rendition.flow(flow)
+      }
+      this.rendition.spread(this.scrollReading ? 'none' : settings.spread || 'auto')
       this.applyTheme()
-
-      this.rendition.spread(settings.spread || 'auto')
     },
     prev() {
+      this.pauseNarrationFollow()
+      this.stopTts()
       if (!this.rendition?.manager) return
       this.clearSearchResult()
       return this.rendition.prev()
     },
     next() {
+      this.pauseNarrationFollow()
+      this.stopTts()
       if (!this.rendition?.manager) return
       this.clearSearchResult()
       return this.rendition.next()
     },
     goToChapter(href) {
+      this.pauseNarrationFollow()
+      this.stopTts()
       if (!this.rendition?.manager) return
       this.clearSearchResult()
       return this.rendition.display(href)
     },
     async goToSearchResult(cfi) {
       if (!this.rendition) return
+      this.pauseNarrationFollow()
       this.clearSearchResult()
       this.clearReadListenHighlights()
       this.searchResultCfi = cfi
@@ -910,12 +1044,13 @@ export default {
         spread: 'auto',
         snap: false,
         manager: 'continuous',
-        flow: 'paginated'
+        flow: this.scrollReading ? 'scrolled-continuous' : 'paginated'
       })
 
       reader.rendition.hooks.content.register((contents) => {
         contents.addStylesheetRules({
           'html, body': { 'touch-action': 'pan-y pinch-zoom' },
+          'html[data-abs-paged], html[data-abs-paged] body': { 'touch-action': 'pinch-zoom!important' },
           // Let the reader set the type while retaining a heading hierarchy.
           'html body, html body :where(:not(svg, svg *, math, math *))': {
             'font-family': 'var(--abs-reader-font, serif)!important',
@@ -964,13 +1099,6 @@ export default {
           // set up event listeners
           reader.rendition.on('relocated', reader.relocated)
           reader.rendition.on('keydown', reader.keyUp)
-
-          reader.rendition.on('touchstart', (event) => {
-            this.$emit('touchstart', event)
-          })
-          reader.rendition.on('touchend', (event) => {
-            this.$emit('touchend', event)
-          })
 
           // load ebook cfi locations
           const savedLocations = this.loadLocations()
@@ -1071,6 +1199,7 @@ export default {
         const { font, fontScale } = this.ereaderSettings
         root.style.setProperty('font-size', `${fontScale || defaultEpubTypography.fontScale}%`, 'important')
         root.style.setProperty('--abs-reader-font', font === 'sans-serif' ? 'sans-serif' : 'serif')
+        root.toggleAttribute('data-abs-paged', !this.scrollReading)
         root.toggleAttribute('data-abs-invert-svg', this.ereaderSettings.invertMonochromeSvg === true)
         c.addStylesheetRules(this.themeRules)
       })
@@ -1079,6 +1208,7 @@ export default {
   mounted() {
     this.$eventBus.$on('read-listen-clock', this.followAudio)
     this._readListenViews = new Map()
+    this.loadLastNarration()
     this.loadReadListen()
     this.loadCoverHighlightColors()
     this.initEpub()
@@ -1095,3 +1225,20 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.epub-paginated-frame {
+  touch-action: pinch-zoom;
+}
+
+.epub-page-margin {
+  display: none;
+}
+
+@media (any-pointer: coarse) {
+  .epub-page-margin {
+    display: block;
+    touch-action: manipulation;
+  }
+}
+</style>

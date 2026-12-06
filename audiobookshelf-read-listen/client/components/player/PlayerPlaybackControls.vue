@@ -39,6 +39,7 @@
 export default {
   props: {
     compact: Boolean,
+    sentences: Boolean,
     loading: Boolean,
     seekLoading: Boolean,
     paused: Boolean,
@@ -50,10 +51,10 @@ export default {
   },
   computed: {
     jumpForwardText() {
-      return this.getJumpText('jumpForwardAmount', this.$strings.ButtonJumpForward)
+      return this.sentences ? this.$strings.ButtonNextSentence : this.getJumpText('jumpForwardAmount', this.$strings.ButtonJumpForward)
     },
     jumpBackwardText() {
-      return this.getJumpText('jumpBackwardAmount', this.$strings.ButtonJumpBackward)
+      return this.sentences ? this.$strings.ButtonPreviousSentence : this.getJumpText('jumpBackwardAmount', this.$strings.ButtonJumpBackward)
     },
     hasNextLabel() {
       if (this.hasNextItemInQueue && !this.hasNextChapter) return this.$strings.ButtonNextItemInQueue

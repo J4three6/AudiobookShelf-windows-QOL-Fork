@@ -123,7 +123,7 @@ export default {
     },
     libraryItemId(id) {
       this.checkReadListen(id)
-      if (this.$store.state.readListenAudioId && this.$store.state.readListenAudioId !== id) {
+      if (id && this.$store.state.readListenAudioId && this.$store.state.readListenAudioId !== id) {
         this.$store.commit('setShowEReader', false)
       }
     }
@@ -150,7 +150,7 @@ export default {
       return this.readListenOpen && this.isPlaying
     },
     readListenOpen() {
-      return this.$store.state.showEReader && this.$store.state.readListenAudioId === this.libraryItemId
+      return !!this.libraryItemId && this.$store.state.showEReader && this.$store.state.readListenAudioId === this.libraryItemId
     },
     isMobile() {
       return this.$store.state.globals.isMobile
@@ -476,6 +476,7 @@ export default {
       this.showBookmarksModal = false
     },
     closePlayer() {
+      this._playRequest = null
       this.playerHandler.closePlayer()
       this.$store.commit('setMediaPlaying', null)
     },
@@ -645,6 +646,8 @@ export default {
       })
     },
     async playLibraryItem(payload) {
+      const request = {}
+      this._playRequest = request
       const libraryItemId = payload.libraryItemId
       const episodeId = payload.episodeId || null
       const transfer = payload.transfer
@@ -673,7 +676,7 @@ export default {
         console.error('Failed to fetch full item', error)
         return null
       })
-      if (!libraryItem || (transfer && this._playbackTransfer !== transfer)) return
+      if (!libraryItem || this._playRequest !== request || (transfer && this._playbackTransfer !== transfer)) return
       if (transfer) this.currentPlaybackRate = transfer.playbackRate
 
       if (payload.readListen && payload.readerItemId !== this.$store.state.selectedLibraryItem?.id) return
@@ -722,6 +725,7 @@ export default {
     this.$eventBus.$on('play-queue-item', this.playQueueItem)
     this.$eventBus.$on('play-item', this.playLibraryItem)
     this.$eventBus.$on('pause-item', this.pauseItem)
+    this.$eventBus.$on('close-player', this.closePlayer)
   },
   beforeDestroy() {
     this._playerResizeObserver.disconnect()
@@ -733,6 +737,7 @@ export default {
     this.$eventBus.$off('play-queue-item', this.playQueueItem)
     this.$eventBus.$off('play-item', this.playLibraryItem)
     this.$eventBus.$off('pause-item', this.pauseItem)
+    this.$eventBus.$off('close-player', this.closePlayer)
   }
 }
 </script>

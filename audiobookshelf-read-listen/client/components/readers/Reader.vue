@@ -1,5 +1,5 @@
 <template>
-  <div v-if="show" id="reader" :data-theme="ereaderTheme" class="group fixed inset-x-0 top-0 z-60 data-[theme=dark]:bg-primary data-[theme=dark]:text-white data-[theme=light]:bg-white data-[theme=light]:text-black data-[theme=sepia]:bg-[rgb(244,236,216)] data-[theme=sepia]:text-[#5b4636]" :class="{ 'reader-player-open': !!streamLibraryItem }">
+  <div v-if="show" id="reader" :data-theme="ereaderTheme" class="group fixed inset-x-0 top-0 z-60 data-[theme=dark]:bg-primary data-[theme=dark]:text-white data-[theme=black]:bg-black data-[theme=black]:text-white data-[theme=light]:bg-white data-[theme=light]:text-black data-[theme=sepia]:bg-[rgb(244,236,216)] data-[theme=sepia]:text-[#5b4636]" :class="{ 'reader-player-open': !!streamLibraryItem }">
     <header class="absolute inset-x-0 top-0 z-20 flex h-16 items-center gap-2 px-4">
       <div class="flex shrink-0 items-center">
         <button v-if="isEpub" @click="toggleToC" type="button" aria-label="Table of contents menu" class="inline-flex h-11 w-11 items-center justify-center opacity-80 hover:opacity-100">
@@ -27,7 +27,7 @@
     <div
       v-if="isEpub"
       v-show="tocOpen"
-      class="w-full max-w-96 h-full max-h-full absolute top-0 left-0 shadow-xl transition-transform z-30 group-data-[theme=dark]:bg-primary group-data-[theme=dark]:text-white group-data-[theme=light]:bg-white group-data-[theme=light]:text-black group-data-[theme=sepia]:bg-[rgb(244,236,216)] group-data-[theme=sepia]:text-[#5b4636]"
+      class="w-full max-w-96 h-full max-h-full absolute top-0 left-0 shadow-xl transition-transform z-30 group-data-[theme=dark]:bg-primary group-data-[theme=dark]:text-white group-data-[theme=black]:bg-black group-data-[theme=black]:text-white group-data-[theme=light]:bg-white group-data-[theme=light]:text-black group-data-[theme=sepia]:bg-[rgb(244,236,216)] group-data-[theme=sepia]:text-[#5b4636]"
       :style="tocViewportHeight ? { maxHeight: tocViewportHeight + 'px' } : null"
       @click.stop
     >
@@ -97,6 +97,10 @@
           <ui-toggle-switch v-model="ereaderSettings.invertMonochromeSvg" labeled-by="ereader-invert-svg" @input="settingsUpdated" />
         </div>
         <div v-if="isEpub" class="flex items-center gap-4 mb-4">
+          <p id="ereader-tts-double-click" class="text-lg">{{ $strings.LabelTtsDoubleClick }}</p>
+          <ui-toggle-switch v-model="ereaderSettings.ttsDoubleClick" labeled-by="ereader-tts-double-click" @input="settingsUpdated" />
+        </div>
+        <div v-if="isEpub" class="flex items-center gap-4 mb-4">
           <p id="ereader-chapter-progress" class="text-lg">{{ $strings.LabelEpubChapterProgress }}</p>
           <ui-toggle-switch v-model="ereaderSettings.showChapterProgress" labeled-by="ereader-chapter-progress" @input="settingsUpdated" />
         </div>
@@ -124,11 +128,20 @@
           </div>
           <ui-range-input v-model="ereaderSettings.textStroke" :min="0" :max="300" :step="5" @input="settingsUpdated" />
         </div>
-        <div class="flex items-center">
+        <div v-if="isEpub" class="flex flex-wrap items-center gap-2 mb-4">
+          <p class="w-40 text-lg">{{ $strings.LabelEpubReadingMode }}</p>
+          <ui-toggle-btns v-model="ereaderSettings.flow" :items="epubFlowItems" @input="settingsUpdated" />
+        </div>
+        <div v-if="ereaderSettings.flow !== 'scrolled-continuous'" class="flex items-center">
           <div class="w-40">
             <p class="text-lg">{{ $strings.LabelLayout }}:</p>
           </div>
           <ui-toggle-btns v-model="ereaderSettings.spread" :items="spreadItems" @input="settingsUpdated" />
+        </div>
+        <div v-if="isEpub && ereaderSettings.flow !== 'scrolled-continuous'" class="mt-4 flex flex-wrap items-center gap-2">
+          <label for="ereader-page-margin" class="w-40 text-lg">{{ $strings.LabelEpubPageMargin }}</label>
+          <input id="ereader-page-margin" :value="ereaderSettings.pageMarginWidth" type="range" min="0" max="96" step="4" @input="updatePageMargin" />
+          <span class="text-sm tabular-nums">{{ ereaderSettings.pageMarginWidth }} px</span>
         </div>
       </div>
     </modals-modal>
@@ -161,12 +174,25 @@ export default {
         theme: 'dark',
         invertMonochromeSvg: false,
         showChapterProgress: true,
+        ttsDoubleClick: true,
         font: 'serif',
         ...defaultEpubTypography,
         fontBoldness: 100,
         spread: 'auto',
+        flow: 'paginated',
+        pageMarginWidth: 36,
         textStroke: 0
       }
+    }
+  },
+  head() {
+    if (!this.show || !this.isEpub) return {}
+    const themeColors = { black: '#000000', dark: '#232323', sepia: '#f4ecd8', light: '#ffffff' }
+    const color = themeColors[this.ereaderTheme] || themeColors.dark
+    return {
+      meta: [{ hid: 'theme-color', name: 'theme-color', content: color }],
+      // iOS can paint opaque system chrome from the document background.
+      style: [{ hid: 'app-shell-background', cssText: 'html, body { background-color: ' + color + ' !important; }' }]
     }
   },
   watch: {
@@ -199,6 +225,12 @@ export default {
       if (this.isEpub) return this.ereaderSettings.theme
       return 'dark'
     },
+    epubFlowItems() {
+      return [
+        { value: 'paginated', text: this.$strings.LabelEpubPages },
+        { value: 'scrolled-continuous', text: this.$strings.LabelEpubScroll }
+      ]
+    },
     spreadItems() {
       return [
         {
@@ -217,6 +249,10 @@ export default {
           {
             text: this.$strings.LabelThemeDark,
             value: 'dark'
+          },
+          {
+            text: this.$strings.LabelThemePureBlack,
+            value: 'black'
           },
           {
             text: this.$strings.LabelThemeSepia,
@@ -314,7 +350,7 @@ export default {
       return this.$store.state.ereaderFileId
     },
     isDarkTheme() {
-      return this.ereaderSettings.theme === 'dark'
+      return ['dark', 'black'].includes(this.ereaderSettings.theme)
     }
   },
   methods: {
@@ -332,6 +368,10 @@ export default {
         const passage = this.$store.state.ereaderSearchPassage
         if (passage) this.$refs.readerComponent.goToSemanticResult(passage)
       }
+    },
+    updatePageMargin(event) {
+      this.ereaderSettings.pageMarginWidth = Number(event.target.value)
+      this.settingsUpdated()
     },
     settingsUpdated() {
       this.$refs.readerComponent?.updateSettings?.(this.ereaderSettings)

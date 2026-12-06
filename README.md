@@ -4,7 +4,7 @@
 
 ## Instalar la actualización en Windows
 
-La [release v2.38.0-qol.1](https://github.com/J4three6/AudiobookShelf-windows-QOL-Fork/releases/tag/v2.38.0-qol.1) se instala sobre [Audiobookshelf para Windows v2.38.0](https://github.com/mikiher/audiobookshelf-windows/releases/tag/v2.38.0). Conserva tus datos y la aplicación original de la bandeja. Consulta [los cambios respecto a v2.38.0](CHANGELOG.md) y la [documentación del instalador](tools/windows-qol).
+Descarga el ZIP para Windows x64 desde [Releases](https://github.com/J4three6/AudiobookShelf-windows-QOL-Fork/releases/latest), extrae todo en una carpeta y ejecuta `Instalar.bat`. Si falta Audiobookshelf, el script descarga y abre el instalador base v2.38.0. Si ya lo tienes, cierra Audiobookshelf desde el área de notificaciones antes de actualizarlo. El actualizador conserva tus datos y la aplicación de bandeja. Consulta [los cambios respecto a v2.38.0](CHANGELOG.md) y la [documentación del instalador](tools/windows-qol).
 
 ## Compilar en Windows
 
