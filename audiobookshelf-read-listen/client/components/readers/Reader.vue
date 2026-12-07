@@ -23,7 +23,7 @@
       </button>
     </header>
 
-    <component v-if="componentName" ref="readerComponent" :key="`${selectedLibraryItem.id}-${ebookFileId || ''}-${componentName}`" :is="componentName" :library-item="selectedLibraryItem" v-bind="isEpub ? { narrationDisabled } : { playerOpen: !!streamLibraryItem }" :keep-progress="keepProgress" :file-id="ebookFileId" @touchstart="touchstart" @touchend="touchend" @hook:mounted="readerMounted" />
+    <component v-if="componentName" ref="readerComponent" :key="`${selectedLibraryItem.id}-${ebookFileId || ''}-${componentName}-${isEpub ? ereaderSettings.flow : ''}`" :is="componentName" :library-item="selectedLibraryItem" v-bind="isEpub ? { narrationDisabled, initialSettings: ereaderSettings, initialLocation: epubModeLocation } : { playerOpen: !!streamLibraryItem }" :keep-progress="keepProgress" :file-id="ebookFileId" @touchstart="touchstart" @touchend="touchend" @hook:mounted="readerMounted" />
 
     <!-- TOC side nav -->
     <div v-if="tocOpen" class="w-full h-full absolute inset-0 bg-black/20 z-20" @click.stop.prevent="toggleToC"></div>
@@ -148,7 +148,7 @@
         </div>
         <div v-if="isEpub" class="flex flex-wrap items-center gap-2 mb-4">
           <p class="w-40 text-lg">{{ $strings.LabelEpubReadingMode }}</p>
-          <ui-toggle-btns v-model="ereaderSettings.flow" :items="epubFlowItems" @input="settingsUpdated" />
+          <ui-toggle-btns :value="ereaderSettings.flow" :items="epubFlowItems" @input="changeEpubFlow" />
         </div>
         <div v-if="ereaderSettings.flow !== 'scrolled-continuous'" class="flex items-center">
           <div class="w-40">
@@ -164,12 +164,12 @@
         <div v-if="isEpub" class="mt-4 flex flex-wrap items-center gap-2">
           <template v-if="ereaderSettings.flow === 'scrolled-continuous'">
             <label for="ereader-scroll-text-margin" class="w-40 text-lg">{{ $strings.LabelEpubTextMargin }}</label>
-            <input id="ereader-scroll-text-margin" v-model.number="ereaderSettings.scrollTextMargin" type="range" min="0" max="96" step="4" @input="settingsUpdated" />
+            <input id="ereader-scroll-text-margin" v-model.number="ereaderSettings.scrollTextMargin" type="range" min="0" max="500" step="4" @input="settingsUpdated" />
             <span class="text-sm tabular-nums">{{ ereaderSettings.scrollTextMargin }} px</span>
           </template>
           <template v-else>
             <label for="ereader-paginated-text-margin" class="w-40 text-lg">{{ $strings.LabelEpubTextMargin }}</label>
-            <input id="ereader-paginated-text-margin" v-model.number="ereaderSettings.paginatedTextMargin" type="range" min="0" max="96" step="4" @input="settingsUpdated" />
+            <input id="ereader-paginated-text-margin" v-model.number="ereaderSettings.paginatedTextMargin" type="range" min="0" max="500" step="4" @input="settingsUpdated" />
             <span class="text-sm tabular-nums">{{ ereaderSettings.paginatedTextMargin }} px</span>
           </template>
         </div>
@@ -185,6 +185,7 @@ export default {
   data() {
     return {
       narrationDisabled: false,
+      epubModeLocation: null,
       touchstartX: 0,
       touchstartY: 0,
       touchendX: 0,
@@ -410,7 +411,10 @@ export default {
     },
     readerMounted() {
       if (this.isEpub) {
-        this.loadEreaderSettings()
+        if (this.epubModeLocation) {
+          this.epubModeLocation = null
+          return
+        }
         const passage = this.$store.state.ereaderSearchPassage
         if (passage) this.$refs.readerComponent.goToSemanticResult(passage)
       }
@@ -425,6 +429,12 @@ export default {
     },
     setBionicReadingColor(color) {
       this.ereaderSettings.bionicReadingColor = color
+      this.settingsUpdated()
+    },
+    changeEpubFlow(flow) {
+      if (flow === this.ereaderSettings.flow) return
+      this.epubModeLocation = this.$refs.readerComponent?.readingLocation?.start?.cfi || this.epubModeLocation
+      this.ereaderSettings.flow = flow
       this.settingsUpdated()
     },
     settingsUpdated() {
@@ -442,9 +452,12 @@ export default {
     openSettings() {
       this.showSettings = true
     },
-    hotkey(action) {
+    hotkey(action, event) {
       if (!this.$refs.readerComponent) return
 
+      if (this.isEpub && event && action !== this.$hotkeys.EReader.CLOSE) {
+        return this.$refs.readerComponent.keyUp(event)
+      }
       if (action === this.$hotkeys.EReader.NEXT_PAGE) {
         this.next()
       } else if (action === this.$hotkeys.EReader.PREV_PAGE) {
@@ -566,13 +579,13 @@ export default {
               this.ereaderSettings[key] = _ereaderSettings[key]
             }
           }
-          this.settingsUpdated()
         }
       } catch (error) {
         console.error('Failed to load ereader settings', error)
       }
     },
     init() {
+      this.loadEreaderSettings()
       this.registerListeners()
     },
     close() {

@@ -5,18 +5,18 @@
         <button type="button" class="absolute inset-y-0 left-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: (readerPageMarginWidth || 36) + 'px' }" :aria-label="$strings.ButtonPreviousChapter" @click.stop="turnScrollChapter(-1)" />
         <button type="button" class="absolute inset-y-0 right-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: (readerPageMarginWidth || 36) + 'px' }" :aria-label="$strings.ButtonNextChapter" @click.stop="turnScrollChapter(1)" />
       </template>
-      <button v-if="!scrollReading" type="button" aria-label="Previous page" class="w-24 shrink-0 h-full hidden sm:flex items-center overflow-x-hidden justify-center opacity-50 hover:opacity-100">
-        <span v-if="hasPrev" class="material-symbols text-6xl" @mousedown.prevent @click="prev">chevron_left</span>
-      </button>
-      <div id="frame" ref="frame" class="relative h-full min-w-0 w-full" :class="scrollReading ? 'epub-scroll-frame max-w-3xl' : 'epub-paginated-frame sm:h-4/5'">
-        <div id="viewer"></div>
-        <div v-if="!scrollReading && readerPageMarginWidth" @touchstart.passive="beginMarginTouch" @touchmove="moveMarginTouch">
-          <button type="button" class="epub-page-margin absolute inset-y-0 left-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: readerPageMarginWidth + 'px' }" :aria-label="$strings.ButtonEpubPageLeft" @click.stop="turnPage(-1)" />
-          <button type="button" class="epub-page-margin absolute inset-y-0 right-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: readerPageMarginWidth + 'px' }" :aria-label="$strings.ButtonEpubPageRight" @click.stop="turnPage(1)" />
-        </div>
+      <div v-if="!scrollReading && readerPageMarginWidth" @touchstart.passive="beginMarginTouch" @touchmove="moveMarginTouch">
+        <button type="button" class="epub-page-margin absolute inset-y-0 left-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: readerPageMarginWidth + 'px' }" :aria-label="$strings.ButtonEpubPageLeft" @click.stop="turnPage(-1)" />
+        <button type="button" class="epub-page-margin absolute inset-y-0 right-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: readerPageMarginWidth + 'px' }" :aria-label="$strings.ButtonEpubPageRight" @click.stop="turnPage(1)" />
       </div>
-      <button v-if="!scrollReading" type="button" aria-label="Next page" class="w-24 shrink-0 h-full hidden sm:flex items-center justify-center overflow-x-hidden opacity-50 hover:opacity-100">
-        <span v-if="hasNext" class="material-symbols text-6xl" @mousedown.prevent @click="next">chevron_right</span>
+      <button v-if="!scrollReading" type="button" :aria-label="$strings.ButtonEpubPageLeft" :disabled="!hasPrev" @click="prev" class="w-24 shrink-0 h-full hidden sm:flex items-center overflow-x-hidden justify-center opacity-50 hover:opacity-100">
+        <span v-if="hasPrev" class="material-symbols text-6xl">chevron_left</span>
+      </button>
+      <div id="frame" ref="frame" class="relative z-0 h-full min-w-0 w-full" :class="scrollReading ? 'epub-scroll-frame' : 'epub-paginated-frame sm:h-4/5'">
+        <div id="viewer"></div>
+      </div>
+      <button v-if="!scrollReading" type="button" :aria-label="$strings.ButtonEpubPageRight" :disabled="!hasNext" @click="next" class="w-24 shrink-0 h-full hidden sm:flex items-center justify-center overflow-x-hidden opacity-50 hover:opacity-100">
+        <span v-if="hasNext" class="material-symbols text-6xl">chevron_right</span>
       </button>
       <button v-if="canReturnToNarration" type="button" class="absolute bottom-2 right-16 z-10 min-h-11 rounded bg-primary px-3 text-sm text-white shadow-lg" @click="resumeNarrationFollow">
         {{ $strings.ButtonEpubReturnToNarration }}
@@ -57,6 +57,8 @@ import { colorsFromCover, contrastTextColor, groupsInDocument, indexAlignment, m
 export default {
   mixins: [epubTts],
   props: {
+    initialSettings: Object,
+    initialLocation: String,
     narrationDisabled: Boolean,
     libraryItem: {
       type: Object,
@@ -80,7 +82,7 @@ export default {
       rendition: null,
       chapters: [],
       readingLocation: null,
-      narrationFollowing: true,
+      narrationFollowing: !this.initialLocation,
       locationsReady: false,
       ereaderSettings: {
         theme: 'dark',
@@ -95,6 +97,7 @@ export default {
         pageMarginWidth: 36,
         paginatedTextMargin: 0,
         scrollTextMargin: 12,
+        ...this.initialSettings,
         textStroke: 0
       }
     }
@@ -185,10 +188,10 @@ export default {
       return this.$store.getters['libraries/getLibraryEpubsAllowScriptedContent']
     },
     hasPrev() {
-      return !this.rendition?.location?.atStart
+      return !this.readingLocation?.atStart
     },
     hasNext() {
-      return !this.rendition?.location?.atEnd
+      return !this.readingLocation?.atEnd
     },
     userMediaProgress() {
       if (!this.libraryItemId) return
@@ -857,18 +860,18 @@ export default {
       this.followAudio(clock?.id === this.readListenAudioId ? clock.seconds : this.readListenTime)
     },
     updateSettings(settings) {
-      this.ereaderSettings = settings
+      const flow = settings.flow === 'scrolled-continuous' ? 'scrolled-continuous' : 'paginated'
+      if (this.rendition && this.rendition.settings.flow !== flow) return
+      this.ereaderSettings = { ...settings }
       if (!this.rendition) return
 
-      const flow = this.scrollReading ? 'scrolled-continuous' : 'paginated'
-      if (this.rendition.settings.flow !== flow) {
-        this.pauseNarrationFollow()
-        this._scrollChapter = null
-        if (this.rendition.manager?.container) this.rendition.manager.container.style.clipPath = ''
-        // epub.js uses the start CFI of the current location when reflowing.
-        this.rendition.flow(flow)
+      const spread = this.scrollReading ? 'none' : settings.spread || 'auto'
+      const spreadChanged = this.rendition.settings.spread !== spread
+      const cfi = this.readingLocation?.start?.cfi
+      if (spreadChanged) {
+        this.rendition.spread(spread)
+        if (cfi) this.rendition.display(cfi)
       }
-      this.rendition.spread(this.scrollReading ? 'none' : settings.spread || 'auto')
       this.applyTheme()
     },
     prev() {
@@ -1008,23 +1011,41 @@ export default {
       }
       return filtered
     },
-    keyUp(e) {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
-        e.target?.closest?.('input,textarea,select,[contenteditable]')) return
-      if (this.scrollReading) {
-        if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) this.pauseNarrationFollow()
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-        e.preventDefault()
-        return this.turnScrollChapter(e.key === 'ArrowLeft' ? -1 : 1)
-      }
-      if (e.currentTarget === this.$el) return
-      const rtl = this.book.package.metadata.direction === 'rtl'
-      if ((e.keyCode || e.which) == 37) {
-        return rtl ? this.next() : this.prev()
-      } else if ((e.keyCode || e.which) == 39) {
-        return rtl ? this.prev() : this.next()
-      }
-    },
+keyUp(e) {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+    e.target?.closest?.('input,textarea,select,[contenteditable]')) return
+  if (e.key === 'PageUp' || e.key === 'PageDown') {
+    const cfi = this.readingLocation?.start?.cfi
+    if (!cfi || !this.rendition?.manager) return
+    e.preventDefault()
+    const direction = e.key === 'PageUp' ? -1 : 1
+    if (this.scrollReading) return this.turnScrollChapter(direction)
+
+    this.selectScrollChapter(cfi)
+    const starts = this.scrollChapterStarts()
+    const current = starts.indexOf(this._scrollChapter)
+    const target = current >= 0 && starts[current + direction]
+    if (target) return this.goToChapter(target)
+    return
+  }
+  if (this.scrollReading) {
+    if (['ArrowUp', 'ArrowDown', 'Home', 'End', ' '].includes(e.key)) this.pauseNarrationFollow()
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      const container = this.rendition?.manager?.container
+      if (!container) return
+      e.preventDefault()
+      const step = Math.max(40, Math.round((this.$refs.frame?.clientHeight || container.clientHeight || 400) * 0.2))
+      container.scrollTop += e.key === 'ArrowDown' ? step : -step
+      return
+    }
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    return this.turnScrollChapter(e.key === 'ArrowLeft' ? -1 : 1)
+  }
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+  e.preventDefault()
+  return this.turnPage(e.key === 'ArrowLeft' ? -1 : 1)
+},
     /**
      * @param {object} payload
      * @param {string} payload.ebookLocation - CFI of the current location
@@ -1207,7 +1228,7 @@ export default {
         width: this.$refs.frame.clientWidth,
         height: this.$refs.frame.clientHeight,
         allowScriptedContent: this.allowScriptedContent,
-        spread: 'auto',
+        spread: this.scrollReading ? 'none' : this.ereaderSettings.spread || 'auto',
         snap: false,
         manager: ChapterViewManager,
         flow: this.scrollReading ? 'scrolled-continuous' : 'paginated'
@@ -1252,7 +1273,7 @@ export default {
       })
 
       // load saved progress
-      this._initialDisplay = reader.rendition.display(this.savedEbookLocation || reader.book.locations.start)
+      this._initialDisplay = reader.rendition.display(this.initialLocation || this.savedEbookLocation || reader.book.locations.start)
       this._initialDisplay.then(() => {
         if (reader.rendition.location) this.readingLocation = reader.rendition.location
         this.followAudio()

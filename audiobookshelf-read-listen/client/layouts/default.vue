@@ -538,6 +538,7 @@ export default {
       return name
     },
     keyDown(e) {
+      if (e.defaultPrevented) return
       var name = this.getHotkeyName(e)
       if (!name) return
 
@@ -555,7 +556,7 @@ export default {
 
       // EReader is open
       if (this.$store.state.showEReader && Object.values(this.$hotkeys.EReader).includes(name)) {
-        this.$eventBus.$emit('reader-hotkey', name)
+        this.$eventBus.$emit('reader-hotkey', name, e)
         e.preventDefault()
         return
       }

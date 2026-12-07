@@ -67,6 +67,8 @@ const Constants = {
 const KeyNames = {
   27: 'Escape',
   32: 'Space',
+  33: 'PageUp',
+  34: 'PageDown',
   37: 'ArrowLeft',
   38: 'ArrowUp',
   39: 'ArrowRight',
@@ -88,6 +90,8 @@ const Hotkeys = {
     CLOSE: 'Escape'
   },
   EReader: {
+    NEXT_CHAPTER: 'PageDown',
+    PREV_CHAPTER: 'PageUp',
     NEXT_PAGE: 'ArrowRight',
     PREV_PAGE: 'ArrowLeft',
     CLOSE: 'Escape'

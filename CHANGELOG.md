@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## v2.38.0-qol.4
+
+- El modo vertical utiliza el ancho disponible. El margen lateral del texto se puede ajustar hasta 500 px en ambos modos, con un límite proporcional en pantallas estrechas.
+- Las zonas táctiles para pasar de página parten de los bordes de la ventana. Las flechas visibles responden en toda su área.
+- El EPUB se abre con los ajustes guardados y recupera el pasaje al cambiar de modo de lectura.
+- Re Pág y Av Pág cambian de capítulo. Izquierda y derecha cambian de capítulo en modo vertical y de página en modo paginado. Arriba y abajo desplazan el texto en modo vertical.
+
 ## v2.38.0-qol.3
 
 - El desplazamiento vertical carga el capítulo actual. Los bordes y las flechas izquierda y derecha cambian de capítulo. El salto hacia atrás abre el final del capítulo anterior.
