@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## v2.38.0-qol.3
+
+- El desplazamiento vertical carga el capítulo actual. Los bordes y las flechas izquierda y derecha cambian de capítulo. El salto hacia atrás abre el final del capítulo anterior.
+- Ajusta el desplazamiento rápido en iPhone y añade un botón para volver al inicio del capítulo.
+- Guarda márgenes de texto independientes para Páginas y Desplazamiento vertical.
+- Incorpora un selector de fuentes con la opción de conservar la tipografía del libro.
+- Añade Bionic Reading con color configurable para español, francés, inglés, ruso e italiano.
+- Permite desactivar la narración TTS y sincronizada por libro en el navegador.
+
 ## v2.38.0-qol.2 · 6 de diciembre de 2026
 
 - El lector EPUB ofrece páginas o desplazamiento continuo por capítulo. En modo páginas admite gestos horizontales y toques en márgenes laterales de ancho configurable.

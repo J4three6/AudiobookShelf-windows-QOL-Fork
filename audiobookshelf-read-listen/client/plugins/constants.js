@@ -1,4 +1,15 @@
 export const defaultEpubTypography = Object.freeze({ fontScale: 150, lineSpacing: 150 })
+export const epubFontFamilies = Object.freeze({
+  serif: 'serif',
+  'sans-serif': 'sans-serif',
+  georgia: 'Georgia, serif',
+  palatino: '"Palatino Linotype", Palatino, "Book Antiqua", serif',
+  times: '"Times New Roman", Times, serif',
+  arial: 'Arial, Helvetica, sans-serif',
+  verdana: 'Verdana, sans-serif',
+  system: 'system-ui, sans-serif',
+  monospace: 'monospace'
+})
 export const defaultReadListenColors = Object.freeze({ word: '#32814a', sentence: '#285c38' })
 
 const SupportedFileTypes = {

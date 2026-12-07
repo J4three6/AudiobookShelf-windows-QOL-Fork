@@ -15,12 +15,15 @@
         <span v-if="abAuthor" class="hidden md:inline"> – {{ abAuthor }}</span>
       </h1>
 
+      <button v-if="isEpub && ereaderSettings.flow === 'scrolled-continuous'" type="button" :aria-label="$strings.ButtonEpubChapterStart" :title="$strings.ButtonEpubChapterStart" class="inline-flex h-11 w-9 shrink-0 items-center justify-center opacity-80 hover:opacity-100" @click="$refs.readerComponent?.goToScrollChapterStart()">
+        <span class="material-symbols text-xl" aria-hidden="true">vertical_align_top</span>
+      </button>
       <button @click="close" type="button" aria-label="Close ereader" class="inline-flex h-11 w-11 shrink-0 items-center justify-center opacity-80 hover:opacity-100">
         <span class="material-symbols text-2xl">close</span>
       </button>
     </header>
 
-    <component v-if="componentName" ref="readerComponent" :key="`${selectedLibraryItem.id}-${ebookFileId || ''}-${componentName}`" :is="componentName" :library-item="selectedLibraryItem" v-bind="isEpub ? {} : { playerOpen: !!streamLibraryItem }" :keep-progress="keepProgress" :file-id="ebookFileId" @touchstart="touchstart" @touchend="touchend" @hook:mounted="readerMounted" />
+    <component v-if="componentName" ref="readerComponent" :key="`${selectedLibraryItem.id}-${ebookFileId || ''}-${componentName}`" :is="componentName" :library-item="selectedLibraryItem" v-bind="isEpub ? { narrationDisabled } : { playerOpen: !!streamLibraryItem }" :keep-progress="keepProgress" :file-id="ebookFileId" @touchstart="touchstart" @touchend="touchend" @hook:mounted="readerMounted" />
 
     <!-- TOC side nav -->
     <div v-if="tocOpen" class="w-full h-full absolute inset-0 bg-black/20 z-20" @click.stop.prevent="toggleToC"></div>
@@ -104,11 +107,26 @@
           <p id="ereader-chapter-progress" class="text-lg">{{ $strings.LabelEpubChapterProgress }}</p>
           <ui-toggle-switch v-model="ereaderSettings.showChapterProgress" labeled-by="ereader-chapter-progress" @input="settingsUpdated" />
         </div>
+        <div class="flex items-center gap-2">
+          <span id="ereader-bionic-reading">{{ $strings.LabelEpubBionicReading }}</span>
+          <ui-toggle-switch v-model="ereaderSettings.bionicReading" labeled-by="ereader-bionic-reading" @input="settingsUpdated" />
+        </div>
+        <div v-if="ereaderSettings.bionicReading" class="flex items-center gap-2">
+          <label for="ereader-bionic-color">{{ $strings.LabelEpubBionicColor }}</label>
+          <input id="ereader-bionic-color" type="color" :value="ereaderSettings.bionicReadingColor || (ereaderTheme === 'light' ? '#000000' : ereaderTheme === 'sepia' ? '#5b4636' : '#ffffff')" @input="setBionicReadingColor($event.target.value)" />
+          <button v-if="ereaderSettings.bionicReadingColor" type="button" class="underline" @click="setBionicReadingColor('')">{{ $strings.ButtonReset }}</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="ereader-disable-narration">{{ $strings.LabelEpubDisableNarration }}</span>
+          <ui-toggle-switch :value="narrationDisabled" labeled-by="ereader-disable-narration" @input="setNarrationDisabled" />
+        </div>
         <div class="flex items-center mb-4">
           <div class="w-40">
-            <p class="text-lg">{{ $strings.LabelFontFamily }}:</p>
+            <label for="ereader-font-family" class="text-lg">{{ $strings.LabelFontFamily }}</label>
           </div>
-          <ui-toggle-btns v-model="ereaderSettings.font" :items="themeItems.font" @input="settingsUpdated" />
+          <select id="ereader-font-family" v-model="ereaderSettings.font" class="min-w-0 rounded border border-current bg-primary p-2 text-white" @change="settingsUpdated">
+            <option v-for="font in themeItems.font" :key="font.value" :value="font.value">{{ font.text }}</option>
+          </select>
         </div>
         <div class="flex items-center mb-4">
           <div class="w-40">
@@ -143,6 +161,18 @@
           <input id="ereader-page-margin" :value="ereaderSettings.pageMarginWidth" type="range" min="0" max="96" step="4" @input="updatePageMargin" />
           <span class="text-sm tabular-nums">{{ ereaderSettings.pageMarginWidth }} px</span>
         </div>
+        <div v-if="isEpub" class="mt-4 flex flex-wrap items-center gap-2">
+          <template v-if="ereaderSettings.flow === 'scrolled-continuous'">
+            <label for="ereader-scroll-text-margin" class="w-40 text-lg">{{ $strings.LabelEpubTextMargin }}</label>
+            <input id="ereader-scroll-text-margin" v-model.number="ereaderSettings.scrollTextMargin" type="range" min="0" max="96" step="4" @input="settingsUpdated" />
+            <span class="text-sm tabular-nums">{{ ereaderSettings.scrollTextMargin }} px</span>
+          </template>
+          <template v-else>
+            <label for="ereader-paginated-text-margin" class="w-40 text-lg">{{ $strings.LabelEpubTextMargin }}</label>
+            <input id="ereader-paginated-text-margin" v-model.number="ereaderSettings.paginatedTextMargin" type="range" min="0" max="96" step="4" @input="settingsUpdated" />
+            <span class="text-sm tabular-nums">{{ ereaderSettings.paginatedTextMargin }} px</span>
+          </template>
+        </div>
       </div>
     </modals-modal>
   </div>
@@ -154,6 +184,7 @@ import { defaultEpubTypography } from '@/plugins/constants'
 export default {
   data() {
     return {
+      narrationDisabled: false,
       touchstartX: 0,
       touchstartY: 0,
       touchendX: 0,
@@ -174,6 +205,8 @@ export default {
         theme: 'dark',
         invertMonochromeSvg: false,
         showChapterProgress: true,
+        bionicReading: false,
+        bionicReadingColor: '',
         ttsDoubleClick: true,
         font: 'serif',
         ...defaultEpubTypography,
@@ -181,6 +214,8 @@ export default {
         spread: 'auto',
         flow: 'paginated',
         pageMarginWidth: 36,
+        paginatedTextMargin: 0,
+        scrollTextMargin: 12,
         textStroke: 0
       }
     }
@@ -196,6 +231,12 @@ export default {
     }
   },
   watch: {
+    narrationPreferenceKey: {
+      immediate: true,
+      handler(key) {
+        this.narrationDisabled = !!key && localStorage.getItem(key) === '1'
+      }
+    },
     searchQuery() {
       this.cancelSemanticSearch()
     },
@@ -206,6 +247,9 @@ export default {
     }
   },
   computed: {
+    narrationPreferenceKey() {
+      return process.client && this.selectedLibraryItem?.id ? 'epubNarrationDisabled-' + this.selectedLibraryItem.id : ''
+    },
     show: {
       get() {
         return this.$store.state.showEReader
@@ -264,14 +308,16 @@ export default {
           }
         ],
         font: [
-          {
-            text: 'Sans',
-            value: 'sans-serif'
-          },
-          {
-            text: 'Serif',
-            value: 'serif'
-          }
+          { text: this.$strings.LabelEpubPublisherFont, value: 'publisher' },
+          { text: 'Serif', value: 'serif' },
+          { text: 'Sans serif', value: 'sans-serif' },
+          { text: 'Georgia', value: 'georgia' },
+          { text: 'Palatino', value: 'palatino' },
+          { text: 'Times New Roman', value: 'times' },
+          { text: 'Arial', value: 'arial' },
+          { text: 'Verdana', value: 'verdana' },
+          { text: this.$strings.LabelEpubSystemFont, value: 'system' },
+          { text: this.$strings.LabelEpubMonospaceFont, value: 'monospace' }
         ]
       }
     },
@@ -371,6 +417,14 @@ export default {
     },
     updatePageMargin(event) {
       this.ereaderSettings.pageMarginWidth = Number(event.target.value)
+      this.settingsUpdated()
+    },
+    setNarrationDisabled(value) {
+      this.narrationDisabled = value
+      localStorage.setItem(this.narrationPreferenceKey, value ? '1' : '0')
+    },
+    setBionicReadingColor(color) {
+      this.ereaderSettings.bionicReadingColor = color
       this.settingsUpdated()
     },
     settingsUpdated() {

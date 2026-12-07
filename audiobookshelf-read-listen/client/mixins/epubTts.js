@@ -19,7 +19,7 @@ export default {
   },
   computed: {
     ttsAvailable() {
-      return !!this.libraryItemId
+      return !this.narrationDisabled && !!this.libraryItemId
     },
     hasTtsNextChapter() {
       if (!this.ttsSentences.length) return false

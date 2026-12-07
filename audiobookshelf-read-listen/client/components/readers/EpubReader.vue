@@ -1,10 +1,14 @@
 <template>
-  <div id="epub-reader" :style="{ '--abs-search-accent': searchAccent }" class="flex h-full w-full flex-col pt-16">
-    <div class="relative flex min-h-0 flex-1 items-center justify-center" @wheel.passive="pauseNarrationFollow">
+  <div id="epub-reader" :style="{ '--abs-search-accent': searchAccent }" class="flex h-full w-full flex-col pt-16" @keydown="keyUp">
+    <div class="relative flex min-h-0 flex-1 items-center justify-center" :style="{ paddingInline: textSideMargin }" @wheel.passive="pauseNarrationFollow" @scroll.capture="limitChapterScroll">
+      <template v-if="scrollReading">
+        <button type="button" class="absolute inset-y-0 left-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: (readerPageMarginWidth || 36) + 'px' }" :aria-label="$strings.ButtonPreviousChapter" @click.stop="turnScrollChapter(-1)" />
+        <button type="button" class="absolute inset-y-0 right-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: (readerPageMarginWidth || 36) + 'px' }" :aria-label="$strings.ButtonNextChapter" @click.stop="turnScrollChapter(1)" />
+      </template>
       <button v-if="!scrollReading" type="button" aria-label="Previous page" class="w-24 shrink-0 h-full hidden sm:flex items-center overflow-x-hidden justify-center opacity-50 hover:opacity-100">
         <span v-if="hasPrev" class="material-symbols text-6xl" @mousedown.prevent @click="prev">chevron_left</span>
       </button>
-      <div id="frame" ref="frame" class="relative h-full min-w-0 w-full" :class="scrollReading ? 'mx-3 max-w-3xl sm:mx-8' : 'epub-paginated-frame sm:h-4/5'">
+      <div id="frame" ref="frame" class="relative h-full min-w-0 w-full" :class="scrollReading ? 'epub-scroll-frame max-w-3xl' : 'epub-paginated-frame sm:h-4/5'">
         <div id="viewer"></div>
         <div v-if="!scrollReading && readerPageMarginWidth" @touchstart.passive="beginMarginTouch" @touchmove="moveMarginTouch">
           <button type="button" class="epub-page-margin absolute inset-y-0 left-0 z-[2] bg-transparent focus-visible:ring-2 focus-visible:ring-inset" :style="{ width: readerPageMarginWidth + 'px' }" :aria-label="$strings.ButtonEpubPageLeft" @click.stop="turnPage(-1)" />
@@ -17,7 +21,7 @@
       <button v-if="canReturnToNarration" type="button" class="absolute bottom-2 right-16 z-10 min-h-11 rounded bg-primary px-3 text-sm text-white shadow-lg" @click="resumeNarrationFollow">
         {{ $strings.ButtonEpubReturnToNarration }}
       </button>
-      <readers-epub-narration-menu ref="narrationMenu" :narrations="narrations" :voices="ttsVoiceOptions" :last-choice="lastNarration" :tts-available="ttsAvailable" :ready="!!readingLocation" :loading="narrationLoading" :can-narrate-here="hasReadListenAlignment" @narrate-here="playFromCurrentPage(true)" @audiobook="selectNarration($event, true)" @tts="chooseNarrationVoice" @opening="refreshTtsVoices" @dismiss="clearPendingNarration" />
+      <readers-epub-narration-menu v-if="!narrationDisabled" ref="narrationMenu" :narrations="narrations" :voices="ttsVoiceOptions" :last-choice="lastNarration" :tts-available="ttsAvailable" :ready="!!readingLocation" :loading="narrationLoading" :can-narrate-here="hasReadListenAlignment" @narrate-here="playFromCurrentPage(true)" @audiobook="selectNarration($event, true)" @tts="chooseNarrationVoice" @opening="refreshTtsVoices" @dismiss="clearPendingNarration" />
     </div>
     <div v-if="ttsActive" class="relative shrink-0 bg-primary px-2 pt-2 pb-1 text-white" :style="{ '--abs-player-accent': readListenColors.word }">
       <div class="mb-[9px] h-2 w-full overflow-hidden bg-gray-700" role="progressbar" :aria-label="$strings.LabelProgress" :aria-valuenow="ttsSentences.length ? Math.round((ttsCursor / ttsSentences.length) * 100) : 0">
@@ -37,10 +41,12 @@
 import { getEpubChapterProgress } from '@/utils/epubChapterProgress'
 import { locatePassage } from '@/utils/epubPassageLocator'
 import ePub from 'epubjs'
+import { detectAll } from 'tinyld/light'
+import ContinuousViewManager from 'epubjs/lib/managers/continuous'
 import epubTts from '@/mixins/epubTts'
 import { ttsWordAtPoint } from '@/utils/epubTtsText'
 import { pageSwipe, pageMarginWidth, visibleTextRect } from '@/utils/epubReadingLayout'
-import { defaultEpubTypography, defaultReadListenColors } from '@/plugins/constants'
+import { defaultEpubTypography, defaultReadListenColors, epubFontFamilies } from '@/plugins/constants'
 import { colorsFromCover, contrastTextColor, groupsInDocument, indexAlignment, makeRange, timeForWord, wordAtTime } from '@/players/ReadListen'
 
 /**
@@ -51,6 +57,7 @@ import { colorsFromCover, contrastTextColor, groupsInDocument, indexAlignment, m
 export default {
   mixins: [epubTts],
   props: {
+    narrationDisabled: Boolean,
     libraryItem: {
       type: Object,
       default: () => {}
@@ -79,19 +86,37 @@ export default {
         theme: 'dark',
         invertMonochromeSvg: false,
         showChapterProgress: true,
+        bionicReading: false,
         ttsDoubleClick: true,
         font: 'serif',
         ...defaultEpubTypography,
         spread: 'auto',
         flow: 'paginated',
         pageMarginWidth: 36,
+        paginatedTextMargin: 0,
+        scrollTextMargin: 12,
         textStroke: 0
       }
     }
   },
   watch: {
+    narrationDisabled(disabled) {
+      if (!disabled) {
+        this.followAudio()
+        return
+      }
+      this.stopTts()
+      this.clearPendingNarration()
+      this.clearReadListenHighlights()
+      if (this._alignment && this.readListenAudioId === this._alignment.audioItemId &&
+        this.$store.state.streamLibraryItem?.id === this.readListenAudioId) this.$eventBus.$emit('close-player')
+    },
     readListenTime: 'followAudio',
-    chapters: 'updateReadingSeparators',
+    chapters() {
+      this._scrollChapter = null
+      const cfi = this.readingLocation?.start?.cfi
+      if (this.scrollReading && cfi) this.rendition.display(cfi)
+    },
     readListenCoverSrc: 'loadCoverHighlightColors',
     readListenAudioId() {
       this.followAudio()
@@ -107,8 +132,12 @@ export default {
     scrollReading() {
       return this.ereaderSettings.flow === 'scrolled-continuous'
     },
+    textSideMargin() {
+      const margin = this.scrollReading ? this.ereaderSettings.scrollTextMargin : this.ereaderSettings.paginatedTextMargin
+      return `min(${margin ?? (this.scrollReading ? 12 : 0)}px, 25%)`
+    },
     canReturnToNarration() {
-      return !this.narrationFollowing && this.hasReadListenAlignment && !!this.readListenAudioId &&
+      return !this.narrationDisabled && !this.narrationFollowing && this.hasReadListenAlignment && !!this.readListenAudioId &&
         this.$store.state.streamLibraryItem?.id === this.readListenAudioId
     },
     chapterBoundaries() {
@@ -339,7 +368,7 @@ export default {
       this.chooseTtsVoice(choice, start)
     },
     async selectNarration(id, fromPage = false) {
-      if (!id || this.narrationLoading || !this._alignment) return
+      if (this.narrationDisabled || !id || this.narrationLoading || !this._alignment) return
       const switchingFromTts = this.ttsActive
       const ttsCfi = switchingFromTts && (this._ttsWordCfi || this._ttsExcerpt?.cfi || this.ttsSentences[this.ttsCursor]?.startCfi || this._ttsStart?.start.cfi)
       const active = this.$store.state.streamLibraryItem?.id === this._alignment.audioItemId && this.readListenAudioId === this._alignment.audioItemId
@@ -352,7 +381,7 @@ export default {
       this.narrationLoading = true
       try {
         const link = id === this._alignment.audioItemId ? null : await this.fetchNarration(id)
-        if (this._isDestroyed) return
+        if (this._isDestroyed || this.narrationDisabled) return
         const next = link ? indexAlignment(link.chapters) : this._alignment
         const chapter = position && next.chapters.find((entry) =>
           entry.href === position.chapter.href && entry.fragment === position.chapter.fragment && entry.wordCount === position.chapter.wordCount)
@@ -392,31 +421,114 @@ export default {
       this.applyReadListenColors(contents)
       if (this._alignment) contents.document.documentElement.setAttribute('data-abs-synced-epub', '')
       contents.addStylesheetRules({
-        'html[data-abs-next-section] body::after, .abs-reader-chapter-start::before': { content: '""', display: 'block', margin: '2rem auto', width: '3rem', 'border-top': '1px solid currentColor', opacity: '0.25' },
         '::highlight(abs-tts-sentence), ::highlight(abs-read-listen-sentence)': { 'background-color': 'var(--abs-read-listen-sentence-color)' },
         '::highlight(abs-tts-word), ::highlight(abs-read-listen-word)': { 'background-color': 'var(--abs-read-listen-word-color)', color: 'var(--abs-read-listen-word-text)' }
       })
       this.listenForWordTaps(contents, section)
       const view = { contents, section }
       this._readListenViews.set(section.index, view)
-      this.markReadingSeparators(view)
     },
-    updateReadingSeparators() {
-      for (const view of this._readListenViews.values()) this.markReadingSeparators(view)
+    scrollChapterStarts() {
+      const spine = this.book.spine
+      const first = spine.first()
+      if (!first) return []
+      const sectionStart = (section) => 'epubcfi(' + section.cfiBase + '!/4)'
+      const compare = new ePub.CFI().compare
+      const starts = this.chapterBoundaries.length
+        ? [sectionStart(first), ...this.chapterBoundaries]
+        : spine.spineItems.filter((section) => section.linear).map(sectionStart)
+      return starts.filter((cfi, index) => index === 0 || compare(cfi, starts[index - 1]) > 0)
     },
-    markReadingSeparators({ contents, section }) {
-      const doc = contents.document
-      if (!doc) return
-      for (const node of doc.querySelectorAll('.abs-reader-chapter-start')) node.classList.remove('abs-reader-chapter-start')
-      doc.documentElement.toggleAttribute('data-abs-next-section', this.scrollReading && !this.chapterBoundaries.length && !!section.next())
-      if (!this.scrollReading) return
-
-      for (const cfi of this.chapterBoundaries.slice(1)) {
-        if (new ePub.CFI(cfi).spinePos !== section.index) continue
-        const node = contents.range(cfi)?.startContainer
-        const element = node?.nodeType === 1 ? node : node?.parentElement
-        const block = element?.closest('h1,h2,h3,h4,h5,h6,p,section,div')
-        if (block) block.classList.add('abs-reader-chapter-start')
+    selectScrollChapter(cfi) {
+      const compare = new ePub.CFI().compare
+      this._scrollChapter = this.scrollChapterStarts().filter((start) => compare(start, cfi) <= 0).pop()
+    },
+    scrollChapterOffset(cfi) {
+      if (!cfi) return null
+      const { manager } = this.rendition
+      const section = this.book.spine.get(cfi)
+      const view = section && manager.views.find(section)
+      if (!view?.contents) return null
+      return Math.round(manager.container.scrollTop + view.position().top - manager.container.getBoundingClientRect().top + view.locationOf(cfi).top)
+    },
+    scrollChapterSections() {
+      const starts = this.scrollChapterStarts()
+      const index = starts.indexOf(this._scrollChapter)
+      const first = this.book.spine.get(starts[index])
+      const next = starts[index + 1] && this.book.spine.get(starts[index + 1])
+      const nextStartsSection = next && new ePub.CFI(starts[index + 1]).path.steps.length === 1
+      return [first?.index ?? 0, next ? next.index - (nextStartsSection ? 1 : 0) : Infinity]
+    },
+    limitChapterScroll(event, edge) {
+      const manager = this.rendition?.manager
+      const container = manager?.container
+      if (!this.scrollReading || !container || (event && event.target !== container) || (event && this._turningScrollChapter)) return
+      if (!this._scrollChapter && this.readingLocation?.start?.cfi) {
+        this.selectScrollChapter(this.readingLocation.start.cfi)
+      }
+      const starts = this.scrollChapterStarts()
+      const index = starts.indexOf(this._scrollChapter)
+      if (index < 0) return
+      const start = this.scrollChapterOffset(starts[index])
+      const next = starts[index + 1]
+      const [, last] = this.scrollChapterSections()
+      const finalView = manager.views.all().find((view) => view.section.index === last)
+      const finalBottom = finalView?.displayed
+        ? container.scrollTop + finalView.position().bottom - container.getBoundingClientRect().top
+        : container.scrollHeight
+      const end = (next && this.scrollChapterOffset(next)) ?? finalBottom
+      const nativeEnd = Math.max(0, container.scrollHeight - container.clientHeight)
+      const top = Math.min(nativeEnd, Math.max(0, start ?? 0))
+      const bottom = Math.min(nativeEnd, Math.max(top, end - container.clientHeight))
+      // Safari can report offsets outside the native scroll range during rubber-banding.
+      // Only write a scroll position when navigating or enforcing an in-document boundary.
+      const current = Math.min(nativeEnd, Math.max(0, container.scrollTop))
+      const position = edge === 'end' ? bottom : edge === 'start' ? top : Math.min(bottom, Math.max(top, current))
+      if (edge || Math.abs(position - current) >= 1) container.scrollTop = position
+      const crop = Math.max(0, position + container.clientHeight - end)
+      container.style.clipPath = crop ? `inset(0 0 ${crop}px 0)` : ''
+    },
+    goToScrollChapterStart() {
+      if (!this.scrollReading || this._turningScrollChapter) return
+      this.pauseNarrationFollow()
+      this.stopTts()
+      this.clearSearchResult()
+      if (this._scrollChapter) return this.rendition.display(this._scrollChapter)
+      this.limitChapterScroll(null, 'start')
+    },
+    async turnScrollChapter(direction) {
+      if (!this.rendition?.manager || this._turningScrollChapter) return
+      this.limitChapterScroll()
+      const starts = this.scrollChapterStarts()
+      const current = starts.indexOf(this._scrollChapter)
+      const target = starts[current + direction]
+      if (current < 0 || !target) return
+      this.pauseNarrationFollow()
+      this.stopTts()
+      this.clearSearchResult()
+      this._turningScrollChapter = true
+      try {
+        this._scrollChapter = target
+        const [first, last] = this.scrollChapterSections()
+        const boundary = this.book.spine.get(starts[current])
+        const anchor = direction > 0 ? target : last === boundary.index
+          ? starts[current]
+          : Math.max(first, last)
+        await this.rendition.display(anchor)
+        if (direction < 0) {
+          const views = this.rendition.manager.views.all()
+          if (views.length) {
+            this._chapterEndObserver = new ResizeObserver(() => {
+              this.limitChapterScroll(null, 'end')
+              this.rendition.reportLocation()
+            })
+            for (const view of views) this._chapterEndObserver.observe(view.element)
+          }
+        }
+        this.limitChapterScroll(null, direction < 0 ? 'end' : 'start')
+        this.rendition.reportLocation()
+      } finally {
+        this._turningScrollChapter = false
       }
     },
     listenForWordTaps(contents, section) {
@@ -543,6 +655,7 @@ export default {
       this.startTts({ index: section.index, cfi: contents.cfiFromRange(wordStart) }, true)
     },
     playFromWord(event, contents, section, requireWordHit = false) {
+      if (this.narrationDisabled) return
       const audiobookSelected = this.lastNarration?.type === 'audiobook' && this.narrations.some(({ audioItemId }) => audioItemId === this.lastNarration.id)
       if (this.ereaderSettings.ttsDoubleClick && !audiobookSelected) {
         return this.startTtsAtWord(event, contents, section)
@@ -635,7 +748,7 @@ export default {
       else this.$toast.info(this.$strings.MessageReadListenPageNotTimed)
     },
     playFromReaderTime(time, contents) {
-      if (this.narrationLoading) return
+      if (this.narrationDisabled || this.narrationLoading) return
       contents.window.getSelection()?.removeAllRanges()
       if (this.narrations.length > 1 && !this.narrationId) {
         this._pendingNarration = { position: wordAtTime(this._alignment.timeline, time) }
@@ -660,7 +773,7 @@ export default {
       this._highlightedSentence = null
     },
     async followAudio(seconds = this.readListenTime) {
-      if (this.ttsActive || this.searchResultCfi || !this._alignment || !this.rendition?.manager) return
+      if (this.narrationDisabled || this.ttsActive || this.searchResultCfi || !this._alignment || !this.rendition?.manager) return
       const alignment = this._alignment
       if (this.readListenAudioId !== this._alignment.audioItemId || this.$store.state.streamLibraryItem?.id !== this.readListenAudioId) {
         this.clearReadListenHighlights()
@@ -689,7 +802,7 @@ export default {
           await this.rendition.display(section.index)
           view = this._readListenViews.get(section.index)
         }
-        if (!view || this._isDestroyed || !this.narrationFollowing || this.ttsActive || this._alignment !== alignment || this.searchResultCfi) return
+        if (!view || this._isDestroyed || this.narrationDisabled || !this.narrationFollowing || this.ttsActive || this._alignment !== alignment || this.searchResultCfi) return
         const words = this.readListenWords(view).get(chapter)
         const word = words?.[index]
         if (!word) return
@@ -703,7 +816,7 @@ export default {
           const cfi = view.contents.cfiFromRange(range)
           await this.rendition.display(cfi)
         }
-        if (this._isDestroyed || !this.narrationFollowing || this.ttsActive || this._alignment !== alignment || this.searchResultCfi) return
+        if (this._isDestroyed || this.narrationDisabled || !this.narrationFollowing || this.ttsActive || this._alignment !== alignment || this.searchResultCfi) return
         const rendered = this._readListenViews.get(section.index)
         const currentWord = rendered && this.readListenWords(rendered).get(chapter)?.[index]
         const win = rendered?.contents.window
@@ -732,6 +845,7 @@ export default {
       }
     },
     pauseNarrationFollow() {
+      this._chapterEndObserver?.disconnect()
       if (!this.narrationFollowing || !this.readListenAudioId || this.$store.state.streamLibraryItem?.id !== this.readListenAudioId) return
       this.narrationFollowing = false
       this.clearReadListenHighlights()
@@ -749,6 +863,8 @@ export default {
       const flow = this.scrollReading ? 'scrolled-continuous' : 'paginated'
       if (this.rendition.settings.flow !== flow) {
         this.pauseNarrationFollow()
+        this._scrollChapter = null
+        if (this.rendition.manager?.container) this.rendition.manager.container.style.clipPath = ''
         // epub.js uses the start CFI of the current location when reflowing.
         this.rendition.flow(flow)
       }
@@ -893,6 +1009,15 @@ export default {
       return filtered
     },
     keyUp(e) {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+        e.target?.closest?.('input,textarea,select,[contenteditable]')) return
+      if (this.scrollReading) {
+        if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) this.pauseNarrationFollow()
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        e.preventDefault()
+        return this.turnScrollChapter(e.key === 'ArrowLeft' ? -1 : 1)
+      }
+      if (e.currentTarget === this.$el) return
       const rtl = this.book.package.metadata.direction === 'rtl'
       if ((e.keyCode || e.which) == 37) {
         return rtl ? this.next() : this.prev()
@@ -999,6 +1124,7 @@ export default {
     /** @param {string} location - CFI of the new location */
     relocated(location) {
       this.readingLocation = location
+      this.limitChapterScroll()
       if (this.savedEbookLocation === location.start.cfi) {
         return
       }
@@ -1037,13 +1163,53 @@ export default {
       })
 
       /** @type {ePub.Rendition} */
+      class ChapterViewManager extends ContinuousViewManager {
+        display(section, target) {
+          if (reader.scrollReading && !reader._turningScrollChapter) {
+            reader._chapterEndObserver?.disconnect()
+            const toc = reader.flattenChapters(structuredClone(reader.chapters))
+            const cfi = ePub.CFI.prototype.isCfiString(target) ? target :
+              toc.find(({ href }) => href === target)?.cfi || 'epubcfi(' + section.cfiBase + '!/4)'
+            const previous = reader._scrollChapter
+            reader.selectScrollChapter(cfi)
+            if (previous !== reader._scrollChapter) this.clear()
+          } else if (reader.scrollReading) {
+            this.clear()
+          }
+          return super.display(section, target)
+        }
+
+        check(...offsets) {
+          if (!reader.scrollReading || !this.views.length) return super.check(...offsets)
+          const [firstIndex, lastIndex] = reader.scrollChapterSections()
+          const first = this.views.first().section
+          const last = this.views.last().section
+          const previous = first.prev
+          const next = last.next
+          // epub.js checks adjacent sections synchronously before queuing their views.
+          first.prev = () => {
+            const section = previous.call(first)
+            return section?.index >= firstIndex ? section : null
+          }
+          last.next = () => {
+            const section = next.call(last)
+            return section?.index <= lastIndex ? section : null
+          }
+          try {
+            return super.check(...offsets)
+          } finally {
+            first.prev = previous
+            last.next = next
+          }
+        }
+      }
       reader.rendition = reader.book.renderTo('viewer', {
         width: this.$refs.frame.clientWidth,
         height: this.$refs.frame.clientHeight,
         allowScriptedContent: this.allowScriptedContent,
         spread: 'auto',
         snap: false,
-        manager: 'continuous',
+        manager: ChapterViewManager,
         flow: this.scrollReading ? 'scrolled-continuous' : 'paginated'
       })
 
@@ -1053,8 +1219,10 @@ export default {
           'html[data-abs-paged], html[data-abs-paged] body': { 'touch-action': 'pinch-zoom!important' },
           // Let the reader set the type while retaining a heading hierarchy.
           'html body, html body :where(:not(svg, svg *, math, math *))': {
-            'font-family': 'var(--abs-reader-font, serif)!important',
             'font-size': 'inherit!important'
+          },
+          'html[data-abs-reader-font] body, html[data-abs-reader-font] body :where(:not(svg, svg *, math, math *))': {
+            'font-family': 'var(--abs-reader-font, serif)!important'
           },
           'html body h1': { 'font-size': '2rem!important' },
           'html body h2': { 'font-size': '1.5rem!important' },
@@ -1192,16 +1360,63 @@ export default {
       const { clientWidth, clientHeight } = this.$refs.frame
       if (clientWidth && clientHeight) this.rendition?.resize(clientWidth, clientHeight)
     },
+    applyBionicReading(contents) {
+      const { document: doc, window: win } = contents
+      const highlights = win.CSS?.highlights
+      if (!highlights || !win.Highlight) return
+      const name = 'abs-bionic-reading'
+      if (!this.ereaderSettings.bionicReading) {
+        highlights.delete(name)
+        return
+      }
+      if (highlights.has(name)) return
+
+      const supported = new Set(['es', 'fr', 'en', 'ru', 'it'])
+      const languageCode = (value) => value?.trim().toLowerCase().split(/[-_]/u)[0]
+      const bookLanguage = languageCode(this.book?.packaging?.metadata?.language)
+      const documentLanguage = languageCode(doc.documentElement.lang || doc.documentElement.getAttribute('xml:lang'))
+      const defaultLanguage = documentLanguage || bookLanguage || detectAll(doc.body.textContent.trim().slice(0, 1000))[0]?.lang
+      const highlight = new win.Highlight()
+      const walker = doc.createTreeWalker(doc.body, 4)
+      while (walker.nextNode()) {
+        const node = walker.currentNode
+        const parent = node.parentElement
+        if (!parent || parent.closest('script,style,svg,math,code,pre,rt,[hidden],[aria-hidden="true"]')) continue
+        const localized = parent.closest('[lang],[xml\\:lang]')
+        const language = languageCode(localized?.getAttribute('lang') || localized?.getAttribute('xml:lang')) || defaultLanguage
+        if (!supported.has(language)) continue
+        for (const match of node.data.matchAll(/(?:\p{L}\p{M}*)+/gu)) {
+          const letters = match[0].match(/\p{L}\p{M}*/gu)
+          const prefix = letters.slice(0, Math.ceil(letters.length / 2)).join('')
+          const range = doc.createRange()
+          range.setStart(node, match.index)
+          range.setEnd(node, match.index + prefix.length)
+          highlight.add(range)
+        }
+      }
+      highlights.set(name, highlight)
+      contents.addStylesheetRules({
+        '::highlight(abs-bionic-reading)': {
+          color: 'var(--abs-bionic-color, currentColor)',
+          'text-shadow': '0.025em 0 currentColor, -0.025em 0 currentColor'
+        }
+      }, 'abs-bionic-reading')
+    },
     applyTheme() {
       if (!this.rendition) return
       this.rendition.getContents().forEach((c) => {
         const root = c.document.documentElement
+        const color = this.ereaderSettings.bionicReadingColor
+        if (/^#[0-9a-f]{6}$/i.test(color)) root.style.setProperty('--abs-bionic-color', color)
+        else root.style.removeProperty('--abs-bionic-color')
         const { font, fontScale } = this.ereaderSettings
         root.style.setProperty('font-size', `${fontScale || defaultEpubTypography.fontScale}%`, 'important')
-        root.style.setProperty('--abs-reader-font', font === 'sans-serif' ? 'sans-serif' : 'serif')
+        root.toggleAttribute('data-abs-reader-font', font !== 'publisher')
+        root.style.setProperty('--abs-reader-font', Object.hasOwn(epubFontFamilies, font) ? epubFontFamilies[font] : epubFontFamilies.serif)
         root.toggleAttribute('data-abs-paged', !this.scrollReading)
         root.toggleAttribute('data-abs-invert-svg', this.ereaderSettings.invertMonochromeSvg === true)
         c.addStylesheetRules(this.themeRules)
+        this.applyBionicReading(c)
       })
     }
   },
@@ -1216,6 +1431,7 @@ export default {
     this._frameObserver.observe(this.$refs.frame)
   },
   beforeDestroy() {
+    this._chapterEndObserver?.disconnect()
     this.$eventBus.$off('read-listen-clock', this.followAudio)
     this.clearReadListenHighlights()
     this.clearSearchResult()
@@ -1229,6 +1445,10 @@ export default {
 <style scoped>
 .epub-paginated-frame {
   touch-action: pinch-zoom;
+}
+
+.epub-scroll-frame ::v-deep .epub-container {
+  overscroll-behavior-y: none;
 }
 
 .epub-page-margin {
